@@ -3,6 +3,7 @@ import {
   Bug,
   ClipboardList,
   Code2,
+  Database,
   FileStack,
   FolderKanban,
   History,
@@ -12,6 +13,9 @@ import {
   PlaySquare,
   RadioTower,
   Workflow,
+  FileSearch,
+  Gauge,
+  ShieldCheck,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/utils/cn'
@@ -24,6 +28,7 @@ const items = [
   { to: '/automation/automation-builder', label: 'Automation Builder', icon: Code2 },
   { to: '/automation/smart-recorder', label: 'Smart Recorder', icon: RadioTower },
   { to: '/automation/qa-runner', label: 'QA Runner', icon: PlaySquare },
+  { to: '/database-tests', label: 'Testes com Banco', icon: Database },
   { to: '/flows/history', label: 'Historico de Fluxos', icon: History },
   { to: '/historical-tests', label: 'Historico de Testes', icon: History },
   { to: '/projects', label: 'Projetos', icon: FolderKanban },
@@ -31,6 +36,9 @@ const items = [
   { to: '/functional-base', label: 'Base Funcional', icon: FileStack },
   { to: '/test-plans', label: 'Test Plans', icon: ListChecks },
   { to: '/bugs', label: 'Bugs / Chamados', icon: Bug },
+  { to: '/bugs/investigation', label: 'Investigacao de Bug', icon: FileSearch },
+  { to: '/technical/performance-smoke', label: 'Performance Smoke', icon: Gauge },
+  { to: '/technical/security-smoke', label: 'Security Smoke', icon: ShieldCheck },
   { to: '/settings', label: 'Configuracoes', icon: Settings },
 ]
 

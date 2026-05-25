@@ -2,10 +2,12 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { AppShell } from '@/layouts/app-shell'
 import { useAuth } from '@/hooks/use-auth'
 import { BugDetailPage } from '@/pages/bug-detail-page'
+import { BugInvestigationPage } from '@/pages/bug-investigation-page'
 import { BugsPage } from '@/pages/bugs-page'
 import { CentralAgentsPage } from '@/pages/central-agents-page'
 import { CypressBuilderPage } from '@/pages/cypress-builder-page'
 import { DashboardPage } from '@/pages/dashboard-page'
+import { DatabaseTestsPage } from '@/pages/database-tests-page'
 import { AutomationBlueprintPage } from '@/pages/automation-blueprint-page'
 import { DemandaDetailPage } from '@/pages/demanda-detail-page'
 import { DemandaScenarioPage } from '@/pages/demanda-scenario-page'
@@ -23,8 +25,10 @@ import { ProjectDetailPage } from '@/pages/project-detail-page'
 import { ProjectsPage } from '@/pages/projects-page'
 import { QaRunnerPage } from '@/pages/qa-runner-page'
 import { ReportsPage } from '@/pages/reports-page'
+import { SecuritySmokePage } from '@/pages/security-smoke-page'
 import { SettingsPage } from '@/pages/settings-page'
 import { SmartRecorderPage } from '@/pages/smart-recorder-page'
+import { PerformanceSmokePage } from '@/pages/performance-smoke-page'
 import { TestPlanDetailPage } from '@/pages/test-plan-detail-page'
 import { TestPlansPage } from '@/pages/test-plans-page'
 import { LoginPage } from '@/pages/login-page'
@@ -60,6 +64,9 @@ const router = createBrowserRouter([
       { path: 'automation/cypress-builder', element: <CypressBuilderPage /> },
       { path: 'automation/smart-recorder', element: <SmartRecorderPage /> },
       { path: 'automation/qa-runner', element: <QaRunnerPage /> },
+      { path: 'database-tests', element: <DatabaseTestsPage /> },
+      { path: 'technical/performance-smoke', element: <PerformanceSmokePage /> },
+      { path: 'technical/security-smoke', element: <SecuritySmokePage /> },
       { path: 'flows/history', element: <FlowHistoryPage /> },
       { path: 'historical-tests', element: <HistoricalTestsPage /> },
       { path: 'historical-tests/:recordId', element: <HistoricalTestDetailPage /> },
@@ -74,6 +81,7 @@ const router = createBrowserRouter([
       { path: 'test-plans', element: <TestPlansPage /> },
       { path: 'test-plans/:testPlanId', element: <TestPlanDetailPage /> },
       { path: 'bugs', element: <BugsPage /> },
+      { path: 'bugs/investigation', element: <BugInvestigationPage /> },
       { path: 'bugs/new', element: <BugDetailPage /> },
       { path: 'bugs/:bugId', element: <BugDetailPage /> },
       { path: 'executions', element: <ExecutionsPage /> },

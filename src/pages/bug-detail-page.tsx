@@ -246,6 +246,17 @@ export function BugDetailPage() {
             <GlowButton onClick={() => void handleSave()} disabled={isSaving}>
               {isSaving ? 'Salvando...' : 'Salvar bug'}
             </GlowButton>
+            <GlowButton
+              onClick={() =>
+                navigate(
+                  currentBugId.trim()
+                    ? `/bugs/investigation?bugId=${encodeURIComponent(currentBugId.trim())}`
+                    : '/bugs/investigation',
+                )
+              }
+            >
+              Investigar no repositorio
+            </GlowButton>
             <GlowButton onClick={() => void handleExport()} disabled={isExporting || !currentBugId.trim()}>
               {isExporting ? 'Gerando Word...' : 'Gerar Word do bug'}
             </GlowButton>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Clipboard, Copy, Download, Pause, Play, Plus, RefreshCw, Square, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,7 @@ import {
 } from '@/services/smart-recorder-api'
 
 const actions = ['click', 'type', 'select', 'check', 'uncheck', 'submit', 'assertVisible', 'assertText'] as const
+const SMART_RECORDER_DRAFT_KEY = 'qa-orbit-smart-recorder-draft'
 const quickSteps = [
   {
     title: 'Crie a sessao',
@@ -41,6 +42,58 @@ const quickSteps = [
     description: 'Leve o blueprint para o Automation Builder ou para outra IA gerar o teste automatizado.',
   },
 ]
+
+interface SmartRecorderDraft {
+  projectId: string
+  flowName: string
+  startUrl: string
+  environment: string
+  notes: string
+  session: SmartRecorderSession | null
+  manualStep: Partial<SmartRecorderStep>
+  editingStepId: string
+  exportData: SmartRecorderExport | null
+}
+
+function readSmartRecorderDraft(): Partial<SmartRecorderDraft> {
+  if (typeof window === 'undefined') return {}
+
+  try {
+    const rawDraft = window.localStorage.getItem(SMART_RECORDER_DRAFT_KEY)
+    if (!rawDraft) return {}
+    const parsed = JSON.parse(rawDraft) as Partial<SmartRecorderDraft>
+    if (!parsed || typeof parsed !== 'object') return {}
+    return parsed
+  } catch {
+    window.localStorage.removeItem(SMART_RECORDER_DRAFT_KEY)
+    return {}
+  }
+}
+
+function saveSmartRecorderDraft(draft: SmartRecorderDraft) {
+  if (typeof window === 'undefined') return
+  window.localStorage.setItem(SMART_RECORDER_DRAFT_KEY, JSON.stringify(draft))
+}
+
+function clearSmartRecorderDraft() {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem(SMART_RECORDER_DRAFT_KEY)
+}
+
+function isEmptyRecorderDraft(draft: SmartRecorderDraft) {
+  const emptyManual = emptyManualStep()
+  return (
+    !draft.projectId &&
+    !draft.flowName &&
+    !draft.startUrl &&
+    !draft.environment &&
+    !draft.notes &&
+    !draft.session &&
+    !draft.editingStepId &&
+    !draft.exportData &&
+    JSON.stringify(draft.manualStep) === JSON.stringify(emptyManual)
+  )
+}
 
 function normalizeText(value: unknown, limit = 120) {
   return String(value || '').replace(/\s+/g, ' ').trim().slice(0, limit)
@@ -369,19 +422,20 @@ function buildLocalBlueprint(session: SmartRecorderSession | null) {
 }
 
 export function SmartRecorderPage() {
+  const initialDraft = useMemo(() => readSmartRecorderDraft(), [])
   const projectsQuery = useCatalogProjectsQuery()
   const projects = projectsQuery.data ?? []
-  const [projectId, setProjectId] = useState('')
-  const [flowName, setFlowName] = useState('')
-  const [startUrl, setStartUrl] = useState('')
-  const [environment, setEnvironment] = useState('')
-  const [notes, setNotes] = useState('')
-  const [session, setSession] = useState<SmartRecorderSession | null>(null)
-  const [manualStep, setManualStep] = useState<Partial<SmartRecorderStep>>(() => emptyManualStep())
-  const [editingStepId, setEditingStepId] = useState('')
-  const [exportData, setExportData] = useState<SmartRecorderExport | null>(null)
+  const [projectId, setProjectId] = useState(initialDraft.projectId || '')
+  const [flowName, setFlowName] = useState(initialDraft.flowName || '')
+  const [startUrl, setStartUrl] = useState(initialDraft.startUrl || '')
+  const [environment, setEnvironment] = useState(initialDraft.environment || '')
+  const [notes, setNotes] = useState(initialDraft.notes || '')
+  const [session, setSession] = useState<SmartRecorderSession | null>(initialDraft.session || null)
+  const [manualStep, setManualStep] = useState<Partial<SmartRecorderStep>>(() => initialDraft.manualStep || emptyManualStep())
+  const [editingStepId, setEditingStepId] = useState(initialDraft.editingStepId || '')
+  const [exportData, setExportData] = useState<SmartRecorderExport | null>(initialDraft.exportData || null)
   const [isBusy, setIsBusy] = useState(false)
-  const [message, setMessage] = useState('Crie uma sessao e copie o snippet para capturar interacoes no sistema alvo.')
+  const [message, setMessage] = useState(initialDraft.session ? 'Rascunho restaurado. Atualize para buscar passos capturados em outra aba.' : 'Crie uma sessao e copie o snippet para capturar interacoes no sistema alvo.')
 
   const snippet = useMemo(() => buildSnippet(session), [session])
   const localBlueprint = useMemo(() => buildLocalBlueprint(session), [session])
@@ -394,10 +448,69 @@ export function SmartRecorderPage() {
     return 0
   }, [exportData, session])
 
+  useEffect(() => {
+    const draft = {
+      projectId,
+      flowName,
+      startUrl,
+      environment,
+      notes,
+      session,
+      manualStep,
+      editingStepId,
+      exportData,
+    }
+    if (isEmptyRecorderDraft(draft)) {
+      clearSmartRecorderDraft()
+      return
+    }
+    saveSmartRecorderDraft(draft)
+  }, [editingStepId, environment, exportData, flowName, manualStep, notes, projectId, session, startUrl])
+
+  useEffect(() => {
+    const restoredSessionId = initialDraft.session?.id
+    if (!restoredSessionId) return
+
+    let isMounted = true
+    getSmartRecorderSession(restoredSessionId)
+      .then((next) => {
+        if (!isMounted) return
+        setSession((current) => ({ ...next, captureToken: current?.captureToken || initialDraft.session?.captureToken }))
+        setProjectId(String(next.projectId || initialDraft.projectId || ''))
+        setFlowName(next.name || initialDraft.flowName || '')
+        setStartUrl(next.startUrl || initialDraft.startUrl || '')
+        setEnvironment(next.environment || initialDraft.environment || '')
+        setNotes(next.notes || initialDraft.notes || '')
+        setMessage('Rascunho restaurado e sincronizado com os passos salvos.')
+      })
+      .catch((error) => {
+        if (!isMounted) return
+        setMessage(error instanceof Error ? `Nao foi possivel sincronizar o rascunho salvo: ${error.message}` : 'Nao foi possivel sincronizar o rascunho salvo.')
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [initialDraft])
+
   async function refreshSession() {
     if (!session?.id) return
     const next = await getSmartRecorderSession(session.id)
     setSession((current) => ({ ...next, captureToken: current?.captureToken }))
+  }
+
+  function handleClearRecording() {
+    clearSmartRecorderDraft()
+    setProjectId('')
+    setFlowName('')
+    setStartUrl('')
+    setEnvironment('')
+    setNotes('')
+    setSession(null)
+    setExportData(null)
+    setEditingStepId('')
+    setManualStep(emptyManualStep())
+    setMessage('Gravacao limpa neste navegador. Crie uma nova sessao quando quiser iniciar outro fluxo.')
   }
 
   async function handleCreateSession() {
@@ -597,7 +710,7 @@ export function SmartRecorderPage() {
                 <Square className="mr-2 h-4 w-4" />
                 Finalizar gravacao
               </Button>
-              <Button type="button" variant="ghost" onClick={() => { setSession(null); setExportData(null); setManualStep(emptyManualStep()) }}>
+              <Button type="button" variant="ghost" onClick={handleClearRecording}>
                 Limpar gravacao
               </Button>
               <Button type="button" variant="secondary" onClick={() => void handleExport()} disabled={!session}>
