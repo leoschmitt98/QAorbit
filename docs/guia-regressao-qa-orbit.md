@@ -1,195 +1,304 @@
 # Guia de Regressao do QA Orbit
 
-Este documento explica como o QA Orbit usa historico funcional para sugerir regressao e como o usuario deve preencher os dados para obter melhores resultados.
+Este documento explica como o QA Orbit usa historico, bugs, blueprints, suites Cypress e checks tecnicos para apoiar regressao.
 
 ## 1. O que significa regressao no QA Orbit
 
-No QA Orbit, regressao significa:
+Regressao significa:
 
-`Existe historico funcional suficientemente parecido para indicar que o novo chamado pode impactar um fluxo ja validado anteriormente.`
+```text
+Existe historico funcional ou tecnico parecido para indicar que uma mudanca pode impactar algo ja validado.
+```
 
-Nao significa que o sistema encontrou o mesmo bug.
+Nao significa que o mesmo bug voltou. Significa que ha risco de impacto e vale revalidar.
 
-Significa que existe proximidade funcional e risco de reaparecimento ou impacto lateral.
+## 2. Fontes que alimentam regressao
 
-## 2. O que o sistema compara
+O QA Orbit pode usar como memoria:
 
-Os sinais mais importantes sao:
+- Nova Analise;
+- Historico de Fluxos;
+- Historico de Testes;
+- Bugs / Chamados;
+- Demandas e cenarios;
+- Base Funcional;
+- Test Plans;
+- Blueprint de Automacao;
+- Smart Recorder;
+- Automation Builder;
+- QA Runner;
+- Testes com Banco;
+- Performance Smoke;
+- Security Smoke.
+
+Quanto melhor o usuario registra contexto, melhor a sugestao de regressao.
+
+## 3. O que o sistema compara
+
+Sinais importantes:
 
 - projeto;
 - modulo principal;
-- portal ou area;
+- area ou portal;
 - fluxo ou cenario;
 - comportamento esperado;
-- comportamento relatado;
+- comportamento obtido;
 - modulos impactados;
 - changelog do dev;
-- resultado final do historico anterior.
-
-## 3. Campos obrigatorios mais importantes
-
-Para a regressao funcionar bem, estes campos precisam ser preenchidos com cuidado:
-
-- projeto;
-- modulo principal;
-- portal ou area;
-- fluxo ou cenario;
-- comportamento esperado;
-- comportamento relatado;
-- modulos impactados;
-- changelog do dev.
+- bug relacionado;
+- criticidade;
+- tags;
+- spec Cypress relacionada;
+- blueprint relacionado;
+- consulta de banco relacionada;
+- endpoint de performance ou seguranca.
 
 ## 4. Por que modulo sozinho nao basta
 
-Dois chamados podem estar no mesmo modulo e ainda assim nao terem risco de regressao relevante.
+Dois chamados podem estar no mesmo modulo e nao ter risco de regressao relevante.
 
 Exemplo:
 
-- chamado 1: emissao de diario
-- chamado 2: template do diario
+- chamado 1: criar agendamento;
+- chamado 2: alterar layout do calendario.
 
-Mesmo modulo, mas fluxos e impactos diferentes.
+Mesmo modulo, mas riscos diferentes. O fluxo, comportamento e impacto precisam bater.
 
-Por isso o sistema precisa de mais contexto do que apenas `projeto + modulo`.
+## 5. O que faz uma sugestao ser forte
 
-## 5. O que faz uma sugestao de regressao ser forte
+Uma sugestao e mais forte quando combina sinais estruturais e funcionais.
 
-Uma sugestao fica mais forte quando existe combinacao de sinais estruturais e sinais funcionais.
-
-### Sinais estruturais
+Sinais estruturais:
 
 - mesmo projeto;
-- mesmo modulo principal;
-- mesma area ou portal;
-- modulos impactados coincidentes;
-- artefatos parecidos no changelog.
+- mesmo modulo;
+- mesma area;
+- mesmos endpoints;
+- mesmos componentes;
+- mesmos artefatos no changelog;
+- mesma suite Cypress;
+- mesma consulta de banco.
 
-### Sinais funcionais
+Sinais funcionais:
 
 - fluxo parecido;
+- regra de negocio parecida;
 - comportamento esperado parecido;
-- comportamento relatado parecido;
-- resumo do problema com palavras em comum.
+- comportamento obtido parecido;
+- historico de falha anterior;
+- evidencia semelhante.
 
-## 6. O que enfraquece uma sugestao
+## 6. O que enfraquece a regressao
 
-Uma sugestao fica fraca quando:
+Enfraquece quando:
 
-- o chamado esta generico demais;
+- o chamado esta generico;
 - o fluxo nao foi descrito;
 - comportamento esperado esta vazio;
-- comportamento relatado esta superficial;
-- changelog nao informa o que foi alterado;
-- modulos impactados nao foram marcados.
+- comportamento obtido e "deu erro";
+- modulo impactado nao foi marcado;
+- changelog nao diz o que mudou;
+- evidencia nao tem legenda;
+- bug nao tem passos;
+- spec Cypress nao esta relacionada;
+- blueprint nao tem resultado esperado.
 
-## 7. Como escrever melhor o fluxo ou cenario
-
-Evite:
-
-`Erro no modulo diario`
-
-Prefira:
-
-`Fechamento do diario de classe nao atualiza status final para secretaria`
-
-Um fluxo bem escrito ajuda o sistema a separar cenarios parecidos de cenarios realmente equivalentes.
-
-## 8. Como escrever melhor o comportamento esperado
+## 7. Como escrever melhor o fluxo
 
 Evite:
 
-`Deve funcionar`
+```text
+Erro no agendamento
+```
 
 Prefira:
 
-`Ao salvar o modelo com duas parciais, o sistema deve persistir o cadastro e exibir a mensagem Modelo salvo com sucesso.`
+```text
+Criacao de agendamento nao confirma horario disponivel para usuario admin
+```
 
-## 9. Como escrever melhor o comportamento relatado
+## 8. Como escrever comportamento esperado
 
 Evite:
 
-`Deu erro`
+```text
+Deve funcionar
+```
 
 Prefira:
 
-`Ao clicar em salvar, o sistema nao persiste o modelo e exibe mensagem de validacao sem destacar qual parcial esta inconsistente.`
+```text
+Ao salvar um agendamento com data futura e servico disponivel, o sistema deve criar o registro, exibir mensagem de sucesso e listar o agendamento com status Confirmado.
+```
 
-## 10. Como o changelog do dev ajuda na regressao
+## 9. Como escrever comportamento obtido
 
-O changelog do dev ajuda o sistema a entender artefatos alterados, como:
+Evite:
 
-- modulo;
-- controller;
-- service;
-- component;
-- spec;
-- tela;
-- endpoint.
+```text
+Falhou
+```
 
-Se o changelog estiver bem preenchido, ele melhora muito a sugestao de regressao.
+Prefira:
 
-Exemplo bom:
+```text
+Ao clicar em Salvar, a tela permanece carregando e nao cria registro na tabela de agendamentos. O console mostra erro 500 no endpoint POST /api/agendamentos.
+```
+
+## 10. Como o changelog ajuda
+
+O changelog ajuda a conectar mudanca tecnica com risco funcional.
+
+Bom exemplo:
 
 ```text
 Alterados:
-- secretaria/diario-classe/status-service.ts
-- secretaria/diario-classe/fechamento-controller.ts
-- secretaria/diario-classe/resumo-fechamento.ts
+- src/pages/schedule-page.tsx
+- backend/src/routes/agendamentos.js
+- backend/src/services/availability-service.js
+- scripts/sql/agendamento-status.sql
 ```
 
-## 11. Como os modulos impactados ajudam
+Com isso, o QA pode sugerir regressao em:
 
-O modulo principal mostra onde o problema nasce.
+- criacao de agendamento;
+- consulta de disponibilidade;
+- status no banco;
+- suite Cypress relacionada;
+- Performance Smoke do endpoint;
+- Security Smoke se houve mudanca em contrato/headers.
 
-Os modulos impactados mostram onde o efeito pode aparecer.
+## 11. Quando salvar historico para regressao
 
-Esse conjunto melhora a visao de risco.
-
-Exemplo:
-
-- modulo principal: `Diario de Classe`
-- modulos impactados: `Boletim`, `Resumo Academico`, `Secretaria`
-
-## 12. Quando um historico deve ser salvo para servir regressao
-
-Salve no historico quando o fluxo:
+Salve quando o fluxo:
 
 - representa regra relevante;
-- cobre validacao importante do negocio;
-- tem potencial de ser repetido;
-- pode virar regressao;
-- pode virar automacao.
+- cobre caminho critico;
+- ja falhou antes;
+- impacta cliente;
+- sera repetido em release futura;
+- pode virar automacao;
+- tem consulta de banco util;
+- tem endpoint que merece smoke.
 
-Nao salve historico inutil apenas para volume.
+Nao salve historico inutil apenas para aumentar volume.
 
-## 13. O que o usuario deve marcar para o sistema buscar melhor
+## 12. Regressao manual
 
-Checklist pratico:
+Use quando:
 
-1. projeto correto
-2. modulo principal correto
-3. area ou portal correto
-4. fluxo ou cenario bem descrito
-5. comportamento esperado completo
-6. comportamento relatado completo
-7. modulos impactados selecionados
-8. changelog do dev detalhado
+- o fluxo e instavel para automacao;
+- o sistema legado dificulta seletores;
+- ainda nao ha spec Cypress;
+- a validacao exige julgamento humano.
 
-## 14. Como um GPT instrutor deve responder sobre regressao
+O historico deve virar checklist claro.
+
+## 13. Regressao automatizada
+
+Use quando:
+
+- ha spec Cypress pronta;
+- seletores sao confiaveis;
+- dados sao parametrizados;
+- a suite roda pelo QA Runner;
+- o resultado pode ser repetido entre ambientes.
+
+O Assistente deve recomendar:
+
+- evitar senha hardcoded;
+- usar `qa-orbit.suites.json`;
+- rodar suite isolada antes de lote;
+- analisar stdout/stderr quando falhar;
+- gerar contexto de falha no Automation Builder.
+
+## 14. Regressao com Testes com Banco
+
+Use quando a mudanca pode afetar persistencia, status, permissao ou integridade.
+
+Exemplos:
+
+- confirmar registro criado;
+- verificar status alterado;
+- contar registros afetados;
+- validar permissao de usuario;
+- conferir relacionamento entre tabelas.
+
+Regra obrigatoria: somente leitura com `SELECT` ou `WITH`.
+
+## 15. Regressao com Performance Smoke
+
+Use quando a mudanca pode afetar tempo de resposta ou estabilidade inicial de endpoint.
+
+Bom para:
+
+- endpoint alterado;
+- fluxo critico lento;
+- suspeita de regressao de performance;
+- comparacao rapida entre antes/depois.
+
+Nao confundir com teste de carga completo.
+
+## 16. Regressao com Security Smoke
+
+Use quando a mudanca pode afetar exposicao HTTP, headers, proxy, cookies, erros ou arquivos publicados.
+
+Bom para:
+
+- nova rota publica;
+- alteracao de gateway/proxy;
+- login/autenticacao;
+- deploy de frontend;
+- endpoints que retornam erro tecnico;
+- suspeita de dado sensivel exposto.
+
+Nao confundir com pentest.
+
+## 17. Regressao apos bug
+
+Quando um bug e corrigido, o QA deve:
+
+1. revalidar o caso que falhou;
+2. validar pelo menos um caminho feliz relacionado;
+3. conferir historico semelhante;
+4. rodar suite Cypress se existir;
+5. verificar banco se a falha afetou persistencia;
+6. rodar smoke tecnico se a falha envolveu endpoint, performance ou exposicao.
+
+## 18. Checklist pratico para o usuario
+
+1. Projeto correto.
+2. Modulo correto.
+3. Fluxo bem descrito.
+4. Esperado e obtido separados.
+5. Evidencia anexada.
+6. Changelog informado.
+7. Modulos impactados marcados.
+8. Historico consultado.
+9. Bug vinculado, se houver.
+10. Blueprint ou spec relacionada, se existir.
+11. Consulta de banco relacionada, se necessario.
+12. Smoke tecnico relacionado, se fizer sentido.
+
+## 19. Como o GPT instrutor deve responder sobre regressao
 
 O GPT deve:
 
-- explicar que regressao e uma sugestao de risco, nao uma verdade absoluta;
-- orientar o usuario a melhorar o preenchimento;
-- dizer quais campos estao fracos;
-- sugerir formas melhores de descrever fluxo, esperado e relatado;
-- mostrar exemplos concretos.
+- explicar que regressao e risco, nao certeza;
+- apontar campos fracos;
+- sugerir texto melhor para fluxo, esperado e obtido;
+- recomendar historico relevante;
+- sugerir suite Cypress quando existir;
+- sugerir Testes com Banco quando ha persistencia;
+- sugerir Performance Smoke quando ha risco de tempo de resposta;
+- sugerir Security Smoke quando ha risco de exposicao;
+- diferenciar validacao manual, automatizada e tecnica.
 
-## 15. Frases uteis para um GPT instrutor
+## 20. Frases uteis para o GPT instrutor
 
-Exemplos de respostas boas:
-
-- `Esse chamado ainda esta fraco para regressao porque o fluxo nao foi descrito com clareza.`
-- `Projeto e modulo coincidem, mas o comportamento relatado ainda esta generico demais para sugerir um risco forte.`
-- `Se voce preencher modulos impactados e detalhar o changelog, a regressao tende a ficar mais confiavel.`
-- `Mesmo modulo nao significa necessariamente mesma regressao; o fluxo funcional precisa bater tambem.`
+- `Esse chamado ainda esta fraco para regressao porque o comportamento obtido esta generico.`
+- `Mesmo modulo nao garante mesma regressao; precisamos comparar o fluxo funcional.`
+- `Como houve alteracao em endpoint, vale rodar a suite Cypress e um Performance Smoke simples.`
+- `Como a correcao mexe em persistencia, vale criar uma consulta de leitura em Testes com Banco.`
+- `Esse achado de Security Smoke nao e pentest, mas e um bom sinal para investigar headers ou proxy.`
+- `Se a suite falhar, gere contexto no Automation Builder antes de pedir ajuda para IA.`

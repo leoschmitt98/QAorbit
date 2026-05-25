@@ -1,41 +1,54 @@
-# Guia de Preenchimento do Blueprint de Automacao
+# Guia de Preenchimento do Blueprint e Automacao
 
-Este guia explica como preencher a aba `Blueprint de Automacao` do QA Orbit para gerar um documento tecnico forte o bastante para outra IA ou QA transformar o fluxo em Cypress.
+Este guia ensina como preencher um fluxo para que ele possa virar documentacao tecnica, blueprint JSON, spec Cypress e execucao futura no QA Orbit.
 
-## 1. Objetivo da aba
+Ele cobre quatro pontos do produto:
 
-O Blueprint de Automacao existe para documentar um fluxo manual com contexto tecnico.
+- `Blueprint de Automacao`: documentacao manual e enriquecimento do fluxo;
+- `Smart Recorder`: captura de interacoes e exportacao de JSON;
+- `Automation Builder`: preview, workspace, execucao e contexto de falha;
+- `QA Runner`: execucao de suites Cypress externas.
 
-Ela deve responder:
+## 1. Objetivo do blueprint
 
-- qual fluxo foi executado;
-- qual elemento foi usado em cada passo;
-- como localizar esse elemento;
-- que valor foi digitado ou selecionado;
-- qual o resultado esperado;
-- como esse passo deveria virar uma linha Cypress.
+Um blueprint deve responder:
 
-## 2. O que preencher nos dados gerais do fluxo
+- qual fluxo foi validado;
+- em qual sistema, projeto, modulo e ambiente;
+- quais passos foram executados;
+- quais elementos foram usados;
+- como localizar cada elemento;
+- quais valores sao variaveis;
+- qual resultado esperado de cada passo;
+- como esse fluxo pode virar Cypress.
+
+## 2. Dados gerais do fluxo
 
 ### Nome do fluxo
 
-Use um nome funcional e especifico.
+Use nome funcional e especifico.
 
-Bom exemplo:
+Bom:
 
-`Criar modelo de avaliacao com duas parciais`
+```text
+Criar agendamento com confirmacao de servico
+```
 
 Ruim:
 
-`Teste da tela`
+```text
+Teste tela
+```
 
-### Sistema / portal
+### Sistema ou local de teste
 
-Informe o produto ou portal exato.
+Informe o produto, portal ou area.
 
 Exemplo:
 
-`Portal da Secretaria`
+```text
+Painel Administrativo
+```
 
 ### Modulo
 
@@ -43,277 +56,369 @@ Informe o modulo funcional principal.
 
 Exemplo:
 
-`Configuracao de Modelos de Avaliacao`
+```text
+Agendamento
+```
 
 ### Objetivo
 
-Explique o que o fluxo precisa provar.
+Explique o que o fluxo prova.
 
 Exemplo:
 
-`Documentar o fluxo de criacao de modelo com duas parciais para futura geracao do teste Cypress.`
+```text
+Validar que um usuario autorizado consegue criar um agendamento e visualizar mensagem de sucesso.
+```
 
 ### Pre-condicoes
 
-Liste o que precisa estar pronto antes do fluxo.
-
-Exemplo:
+Liste o que precisa estar pronto:
 
 - usuario autenticado;
-- portal correto aberto;
-- permissao para cadastrar modelo;
-- ambiente de homologacao.
+- permissao correta;
+- ambiente HML disponivel;
+- massa criada;
+- dados externos configurados.
 
 ### Massa de teste
 
-Registre os dados de apoio.
+Registre dados que ajudam a reproduzir, sem expor segredo.
 
 Exemplo:
 
-`Base gvdasa_hml | Unidade Escola 1 | Usuario qa.secretaria`
+```text
+Cliente HML | Perfil admin | Servico padrao | Data futura disponivel
+```
 
 ### Resultado esperado final
 
-Descreva a entrega funcional do fluxo inteiro.
+Descreva a entrega do fluxo inteiro.
 
 Exemplo:
 
-`Modelo salvo com sucesso com duas parciais cadastradas.`
+```text
+Agendamento criado com status Confirmado e mensagem de sucesso visivel.
+```
 
 ## 3. Como preencher um passo
 
-Cada passo precisa ser claro para um humano e util para automacao.
+Cada passo deve ser claro para humano e util para automacao.
 
 Campos principais:
 
 - titulo do passo;
 - tela ou modulo;
-- acao executada;
-- legenda do passo;
-- nome do botao ou elemento;
+- acao;
+- legenda;
+- nome do elemento;
 - tipo do elemento;
 - seletor manual;
-- valor digitado;
-- resultado esperado do passo;
+- valor;
+- resultado esperado;
 - HTML de referencia;
 - observacoes.
 
-## 4. Quando usar cada tipo de acao
+Exemplo:
+
+```text
+Titulo: Clicar em Salvar
+Acao: click
+Elemento: Botao Salvar
+Tipo: button
+Seletor: [data-cy='save-schedule']
+Resultado esperado: O formulario e enviado e a mensagem de sucesso aparece.
+```
+
+## 4. Acoes recomendadas
 
 ### click
 
-Use quando o usuario apenas clica.
-
-Exemplo:
-
-- clicar em `Salvar`
-- clicar em `Adicionar Parcial`
+Use para botoes, links, cards clicaveis, opcoes de menu e abertura de combo.
 
 ### type
 
-Use quando o usuario digita texto ou numero.
+Use para campos de texto, senha, numero, busca e textarea.
 
-Exemplo:
+Valores sensiveis devem virar variaveis:
 
-- preencher `Descricao do Modelo`
-- preencher `Peso`
+```text
+{{password}}
+{{token}}
+{{cpf}}
+```
 
 ### select
 
-Use quando o elemento for um select real ou quando o objetivo principal for selecionar um valor.
+Use quando o elemento for um `<select>` real.
 
-Importante:
+Em combo legado, prefira dois passos:
 
-Em sistemas legados, como ExtJS, um combo pode nao ser um `<select>` real. Nesses casos, muitas vezes e melhor separar em dois passos:
+1. click para abrir;
+2. click para escolher a opcao.
 
-1. `click` para abrir o combo
-2. `click` para escolher a opcao
+### check / uncheck
 
-### validate
+Use para checkbox ou switches com comportamento equivalente.
 
-Use para confirmacoes finais ou verificacoes de tela.
+### submit
 
-Exemplos:
+Use quando o formulario dispara submit real.
 
-- validar texto `Modelo salvo com sucesso`
-- validar que tabela ficou visivel
+### assertion / assertVisible / assertText / validate
 
-## 5. Como preencher bem o seletor
+Use para confirmar mensagem, status, texto, tabela ou estado final.
 
-## Ordem de preferencia
+Exemplo:
+
+```js
+cy.contains('Agendamento salvo com sucesso').should('be.visible')
+```
+
+## 5. Seletores bons e ruins
+
+Ordem recomendada:
 
 1. `data-testid`
-2. `id` estatico
-3. `name`
-4. classe semantica
-5. `cy.contains(...)`
+2. `data-cy`
+3. `data-test`
+4. ID estavel
+5. `name`
+6. `aria-label`
+7. `cy.contains(selector, texto)`
+8. CSS curto como fallback
 
-## Exemplos bons
+Exemplos bons:
 
 ```text
+[data-cy='schedule-save']
+[data-testid='admin-login-submit']
 #descricaoModelo
-[name="descricaoModelo"]
-.gv-botao-adicionar
+[name='descricaoModelo']
+[aria-label='Senha']
 cy.contains('button', 'Salvar')
 ```
 
-## Exemplos ruins
+Exemplos ruins:
 
 ```text
 button
 div
-img
+.btn.primary
+div > div > form > button
+button:nth-child(3)
 #ext-gen218
 ```
 
-IDs como `ext-gen218` costumam indicar seletor dinamico em frameworks legados.
+IDs como `ext-gen218` costumam ser dinamicos em frameworks legados.
 
 ## 6. Seletor manual x HTML de referencia
 
-### Seletor manual
+Use `Seletor manual` quando voce ja sabe exatamente como localizar o elemento.
 
-Use quando voce quer dizer explicitamente:
+Use `HTML de referencia` quando quer fornecer contexto do DevTools para analise.
 
-`e este seletor que eu quero usar no teste`
-
-### HTML de referencia
-
-Use para colar o trecho completo do DevTools.
-
-Esse HTML da contexto tecnico para:
-
-- id;
-- name;
-- classes;
-- tipo;
-- texto;
-- contexto do elemento.
-
-## 7. Exemplos prontos de preenchimento
-
-### Exemplo 1 - Campo de texto
-
-Fluxo:
-
-O QA quer preencher o nome do modelo com `teste`.
-
-Preenchimento:
-
-- titulo do passo: `Preencher nome do modelo`
-- tela ou modulo: `Configurar modelo`
-- acao executada: `type`
-- legenda do passo: `Informar o nome do modelo`
-- nome do botao ou elemento: `Descricao do Modelo`
-- tipo do elemento: `input`
-- seletor manual: `#descricaoModelo`
-- valor digitado: `teste`
-- resultado esperado do passo: `Campo preenchido com teste`
-
-HTML de referencia:
+Exemplo de HTML util:
 
 ```html
 <input type="text" id="descricaoModelo" name="descricaoModelo" class="x-form-text x-form-field">
 ```
 
-Linha Cypress esperada:
+O Assistente pode extrair:
 
-```js
-cy.get('#descricaoModelo').type('teste');
+- id;
+- name;
+- tipo;
+- texto;
+- aria-label;
+- classes;
+- risco de seletor dinamico.
+
+## 7. Smart Recorder no fluxo de blueprint
+
+Use o Smart Recorder quando o fluxo pode ser executado no navegador.
+
+Passo a passo:
+
+1. Abra `Smart Recorder`.
+2. Selecione projeto.
+3. Informe nome do fluxo, URL inicial e ambiente.
+4. Crie a sessao.
+5. Copie o snippet.
+6. Cole no console do sistema alvo.
+7. Execute o fluxo manual.
+8. Volte ao QA Orbit e atualize os passos.
+9. Edite, reordene ou exclua passos.
+10. Adicione passos manuais quando necessario.
+11. Exporte o JSON.
+
+O Recorder pode pausar, retomar e finalizar uma sessao.
+
+## 8. O que revisar no JSON exportado
+
+Revise:
+
+- ordem dos passos;
+- action;
+- selector;
+- recommendedCommand;
+- value;
+- variableName;
+- selectorQuality;
+- warning;
+- improvementSuggestion;
+- expectedResult.
+
+Exemplo de passo bom:
+
+```json
+{
+  "order": 1,
+  "action": "click",
+  "target": {
+    "strategy": "css",
+    "selector": "[data-cy='save-schedule']",
+    "text": null,
+    "recommendedCommand": "get",
+    "fallbackSelector": "button"
+  },
+  "value": null,
+  "variableName": null,
+  "expectedResult": "Formulario enviado com sucesso",
+  "selectorQuality": "strong",
+  "warning": "",
+  "improvementSuggestion": ""
+}
 ```
 
-### Exemplo 2 - Botao adicionar
+## 9. Como usar Automation Builder
 
-Preenchimento:
+Use quando o blueprint JSON ja existe ou quando quer testar um exemplo.
 
-- titulo do passo: `Abrir cadastro de modelo`
-- acao executada: `click`
-- nome do botao ou elemento: `Adicionar`
-- tipo do elemento: `button`
-- seletor manual: `.gv-botao-adicionar`
+Fluxo recomendado:
 
-Linha Cypress esperada:
+1. Carregue exemplo ou importe JSON.
+2. Defina nomes de projeto, modulo, submodulo e suite.
+3. Gere o preview.
+4. Copie fixture, spec e comandos sugeridos.
+5. Estruture o workspace, se necessario.
+6. Informe working directory, base URL e env.
+7. Execute spec ou bateria.
+8. Consulte historico.
+9. Gere contexto de falha se algo quebrar.
 
-```js
-cy.get('.gv-botao-adicionar').click();
+O Assistente deve explicar que o preview e ponto de partida. O usuario deve revisar assertions, seletores e variaveis antes de confiar em regressao.
+
+## 10. Variaveis de ambiente e dados sensiveis
+
+Nao usar senha literal no blueprint, spec ou prompt.
+
+Prefira:
+
+```text
+{{password}}
+{{username}}
+{{baseUrl}}
 ```
 
-### Exemplo 3 - Combo legado
-
-Fluxo:
-
-Selecionar `Somada` em `Tipo de avaliacao`.
-
-Forma recomendada:
-
-Passo 1:
-
-- titulo: `Abrir combo Tipo de avaliacao`
-- acao: `click`
-- nome do elemento: `Tipo de avaliacao`
-- seletor manual: `#comboSelect`
-
-Passo 2:
-
-- titulo: `Selecionar opcao Somada`
-- acao: `click`
-- nome do elemento: `Somada`
-- seletor manual: `cy.contains('Somada')`
-
-### Exemplo 4 - Mensagem de sucesso
-
-Preenchimento:
-
-- titulo do passo: `Validar mensagem de sucesso`
-- acao executada: `validate`
-- nome do elemento: `Modelo salvo com sucesso`
-- tipo do elemento: `mensagem`
-- resultado esperado do passo: `Modelo salvo com sucesso`
-
-Linha Cypress esperada:
+No Cypress:
 
 ```js
-cy.contains('Modelo salvo com sucesso').should('be.visible');
+const password = Cypress.env('password')
 ```
 
-## 8. Como usar copiar passo
+No QA Runner ou Automation Builder, informe valores via campos de ambiente/parametros.
 
-Use quando a estrutura do passo e quase igual a outra.
+## 11. Estrutura sugerida de workspace Cypress
 
-Exemplo:
+```text
+cypress-workspace/
+  cypress/
+    e2e/
+      agendamento/
+        criar-agendamento.cy.js
+    fixtures/
+      qa-orbit/
+        criar-agendamento.json
+    support/
+      qa-orbit/
+        run-blueprint.js
+  cypress.config.js
+  package.json
+  qa-orbit.suites.json
+```
 
-- parcial 1: descricao `Teste1`, reduzida `tst1`, peso `5`
-- parcial 2: descricao `Teste2`, reduzida `tst2`, peso `5`
+## 12. Manifesto qa-orbit.suites.json
 
-Em vez de preencher tudo de novo:
+Recomendado para o QA Runner encontrar suites com nome e metadados.
 
-1. copie o passo antigo;
-2. o sistema cria a copia como ultimo passo;
-3. edite apenas os campos que mudaram.
+```json
+{
+  "suites": [
+    {
+      "id": "agendamento-criar",
+      "name": "Criar agendamento",
+      "spec": "cypress/e2e/agendamento/criar-agendamento.cy.js",
+      "description": "Valida criacao de agendamento",
+      "requiredParams": ["username", "password"],
+      "tags": ["agendamento", "regressao"]
+    }
+  ]
+}
+```
 
-## 9. Como interpretar o DOCX final
+## 13. Como usar QA Runner depois do blueprint
 
-O DOCX final deve servir como material tecnico para:
+Use quando a spec ja esta no workspace.
 
-- outra IA gerar Cypress;
-- um QA senior revisar o fluxo;
-- criar base de automacao futura;
-- padronizar seletores e acoes do fluxo.
+Passos:
 
-Um DOCX bom precisa mostrar:
+1. Abra `QA Runner`.
+2. Selecione projeto.
+3. Informe ou escolha o workspace Cypress.
+4. Salve o workspace.
+5. Carregue suites.
+6. Marque uma ou varias suites.
+7. Informe base URL, usuario, senha e env extra.
+8. Execute.
+9. Analise logs e falhas.
 
-- a ordem dos passos;
-- o seletor principal;
-- o seletor alternativo;
-- o motivo da escolha;
-- a linha Cypress esperada.
+## 14. Como gerar contexto de falha
 
-## 10. Como um GPT instrutor deve orientar o usuario nesta aba
+Quando uma execucao falha, o Automation Builder pode gerar contexto para IA.
+
+O contexto deve incluir:
+
+- nome da suite;
+- comando;
+- spec;
+- stdout/stderr;
+- erro;
+- blueprint;
+- sugestoes de investigacao.
+
+O Assistente deve orientar o usuario a remover segredos antes de levar o prompt para fora do ambiente.
+
+## 15. Checklist antes de considerar o fluxo pronto
+
+1. O fluxo tem nome claro.
+2. O projeto e modulo estao corretos.
+3. A massa de teste esta descrita.
+4. Senhas e tokens viraram variaveis.
+5. Seletores fortes foram usados quando possivel.
+6. Combos legados foram quebrados em passos simples.
+7. Cada passo tem resultado esperado.
+8. O JSON foi revisado.
+9. A spec foi executada pelo menos uma vez.
+10. O resultado foi salvo ou relacionado ao historico/regressao.
+
+## 16. Como o GPT instrutor deve orientar
 
 O GPT deve:
 
 - corrigir preenchimentos vagos;
-- sugerir melhor seletor;
-- dizer quando o usuario colou HTML no lugar errado;
-- recomendar separar passos de combos legados;
-- incentivar resultado esperado claro;
-- evitar sugerir seletor generico demais.
+- sugerir seletor mais estavel;
+- pedir para parametrizar senha;
+- recomendar `data-cy` quando o seletor for fraco;
+- explicar diferenca entre Recorder, Blueprint, Builder e Runner;
+- ajudar a transformar falha em prompt de investigacao;
+- lembrar que automacao sem assertion forte vira apenas script de navegacao.

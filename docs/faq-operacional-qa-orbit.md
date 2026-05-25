@@ -1,288 +1,278 @@
 # FAQ Operacional do QA Orbit
 
-Este documento foi criado para servir como base de conhecimento de um GPT instrutor do QA Orbit.
+Este FAQ serve como base rapida para um GPT instrutor responder duvidas comuns de usuarios do QA Orbit.
 
-O foco aqui e responder as duvidas mais comuns de um usuario final, com linguagem objetiva e exemplos praticos.
+## 1. O que e o QA Orbit?
 
-## 1. O que e o QA Orbit
+O QA Orbit e uma plataforma operacional de QA para registrar analises, demandas, evidencias, bugs, historico, blueprints, automacao Cypress, execucoes e checks tecnicos.
 
-O QA Orbit e uma plataforma operacional de QA para:
+Ele nao e apenas um gerador de bugs. A ideia e transformar validacoes manuais em conhecimento reutilizavel para regressao, automacao e investigacao.
 
-- registrar analises;
-- documentar chamados;
-- guardar evidencias;
-- transformar validacoes em historico;
-- sugerir regressao;
-- estruturar fluxos para automacao;
-- integrar a execucao futura com Cypress.
+## 2. Qual aba usar em cada caso?
 
-Ele nao e apenas um gerador de bug ou um gravador de evidencias. O objetivo e transformar o trabalho manual do QA em ativos reutilizaveis.
+Use `Nova Analise` para validar chamado, bug reportado ou tarefa funcional.
 
-## 2. Qual aba usar em cada caso
+Use `Historico de Fluxos` para retomar uma analise ou consultar fluxo salvo.
 
-### Nova Analise
+Use `Historico de Testes` para consultar memoria funcional e apoiar regressao.
 
-Use quando voce estiver trabalhando em um chamado, validando um fluxo ou montando uma avaliacao funcional completa.
+Use `Bugs / Chamados` para documentar falha reproduzivel.
 
-Use essa aba para:
+Use `Investigacao de Bug` para montar um prompt tecnico com endpoint, log, payload, camada suspeita e changelog.
 
-- registrar contexto do chamado;
-- estruturar o problema;
-- anexar evidencias;
-- classificar impacto;
-- alimentar historico;
-- ajudar o sistema a sugerir regressao.
+Use `Projetos` para organizar projeto, local de teste e modulos.
 
-### Historico de Fluxos
+Use `Demandas` para quebrar uma entrega em tarefas e cenarios.
 
-Use para localizar chamados salvos e retomaveis.
+Use `Base Funcional` para documentar regra ou fluxo funcional.
 
-Serve para:
+Use `Test Plans` para planejar cobertura, escopo e criterios.
 
-- continuar uma analise nao finalizada;
-- consultar validacoes anteriores;
-- revisar contexto operacional salvo.
+Use `Blueprint de Automacao` para documentar um fluxo manual com passos e seletores.
 
-### Historico de Testes
+Use `Smart Recorder` para capturar interacoes reais e exportar JSON tecnico.
 
-Use para consultar a memoria funcional do sistema.
+Use `Automation Builder` para gerar preview de automacao, estruturar workspace, executar spec/bateria e gerar contexto de falha.
 
-Serve para:
+Use `QA Runner` para executar suites Cypress ja existentes em um workspace externo.
 
-- pesquisar validacoes antigas;
-- entender o que ja foi testado;
-- comparar fluxos parecidos;
-- apoiar regressao.
+Use `Testes com Banco` para salvar consultas SQL de validacao, sempre somente leitura.
 
-### Bugs
+Use `Performance Smoke` para medir resposta inicial de endpoint ou fluxo HTTP com k6.
 
-Use quando a validacao confirmou um defeito e voce precisa estruturar o bug com:
+Use `Security Smoke` para checar baseline passivo de headers, body e sinais de exposicao.
 
-- comportamento esperado;
-- comportamento obtido;
-- passos;
-- quadros;
-- severidade;
-- prioridade.
+## 3. Nova Analise ou Blueprint de Automacao?
 
-### Projetos
+Use `Nova Analise` quando o objetivo for validar um chamado.
 
-Use para cadastrar e organizar:
-
-- projeto;
-- portal;
-- modulos.
-
-Isso e importante porque a qualidade das sugestoes de regressao depende diretamente da boa classificacao desses dados.
-
-### Blueprint de Automacao
-
-Use para montar um fluxo manual pensado para automacao futura.
-
-Essa aba nao executa Cypress.
-
-Ela serve para:
-
-- documentar cada passo;
-- guardar nome do elemento;
-- guardar seletor retirado do DevTools;
-- colar HTML do elemento;
-- montar um DOCX, JSON ou Markdown;
-- entregar contexto para outra IA ou para um QA gerar o teste automatizado.
-
-### Smart Recorder
-
-Use quando quiser capturar interacoes manuais em um sistema web e transformar isso em blueprint tecnico.
-
-### QA Runner
-
-Use quando ja existir uma suite Cypress em um repositorio externo e voce quiser executar a suite a partir do QA Orbit.
-
-## 3. Como saber se devo usar Nova Analise ou Blueprint de Automacao
-
-Use `Nova Analise` quando o objetivo principal for validar um chamado.
-
-Use `Blueprint de Automacao` quando o objetivo principal for montar um documento tecnico do fluxo para gerar automacao depois.
+Use `Blueprint de Automacao` quando o objetivo for documentar tecnicamente um fluxo para virar automacao.
 
 Resumo:
 
-- Nova Analise = validacao funcional do chamado
-- Blueprint de Automacao = documentacao tecnica do fluxo para automacao
+- Nova Analise = validacao funcional;
+- Blueprint de Automacao = documentacao tecnica;
+- Smart Recorder = captura tecnica automatizada;
+- Automation Builder = preview/execucao/diagnostico de automacao;
+- QA Runner = execucao de suites Cypress externas.
 
-## 4. O que significa uma sugestao de regressao
+## 4. Smart Recorder ou Blueprint manual?
 
-Quando o QA Orbit sugere regressao, ele esta dizendo:
+Use `Smart Recorder` quando o sistema esta acessivel no navegador e o usuario consegue executar o fluxo real.
 
-"Ja existe historico funcional parecido o suficiente para indicar que esse novo chamado pode impactar validacoes anteriores."
+Use `Blueprint de Automacao` manual quando:
 
-Isso nao significa que o sistema encontrou um bug identico.
+- o fluxo ainda esta sendo planejado;
+- a captura nao pegou tudo;
+- o sistema e legado e precisa de detalhe manual;
+- o QA quer enriquecer regras de negocio e resultado esperado.
 
-Significa que existe risco funcional semelhante com base em:
+Os dois podem trabalhar juntos: grave no Smart Recorder, exporte JSON e use o Blueprint/Automation Builder para enriquecer e automatizar.
 
-- projeto;
-- modulo principal;
-- portal ou area;
-- fluxo ou cenario;
-- comportamento esperado;
-- comportamento relatado;
-- modulos impactados;
-- changelog do dev;
-- historico salvo anteriormente.
+## 5. Automation Builder ou QA Runner?
 
-## 5. O que preciso preencher bem para a regressao funcionar
+Use `Automation Builder` quando voce esta criando, validando ou diagnosticando automacao a partir de blueprint.
+
+Use `QA Runner` quando voce ja tem suites Cypress prontas e quer executa-las em lote para regressao.
+
+Exemplo:
+
+- Tenho JSON do Smart Recorder e quero gerar spec: `Automation Builder`.
+- Tenho workspace Cypress pronto com specs: `QA Runner`.
+- Uma execucao falhou e quero contexto para IA: `Automation Builder`.
+
+## 6. Como o QA Runner encontra suites?
+
+Ele tenta ler `qa-orbit.suites.json` no workspace. Se nao houver manifesto, faz scan em `cypress/e2e`.
+
+O manifesto e recomendado porque permite nome, descricao, tags e parametros obrigatorios.
+
+Exemplo simples:
+
+```json
+{
+  "suites": [
+    {
+      "id": "login-admin",
+      "name": "Login admin",
+      "spec": "cypress/e2e/orbit/login-admin.cy.js",
+      "description": "Valida login administrativo",
+      "requiredParams": ["username", "password"],
+      "tags": ["login", "regressao"]
+    }
+  ]
+}
+```
+
+## 7. Posso rodar varias suites de uma vez?
+
+Sim. O QA Runner permite marcar uma ou varias suites, inclusive por agrupamento de modulo, e executar em lote.
+
+O resultado mostra:
+
+- total de suites;
+- aprovadas;
+- reprovadas;
+- duracao;
+- log por spec;
+- stdout e stderr.
+
+## 8. O que e uma sugestao de regressao?
+
+E um sinal de risco funcional com base em historico parecido.
+
+Nao significa que o mesmo bug voltou. Significa que projeto, modulo, fluxo, esperado, obtido, impacto ou changelog indicam que algo ja validado pode ser afetado.
+
+## 9. O que preciso preencher bem para regressao funcionar?
 
 Campos mais importantes:
 
 - projeto;
 - modulo principal;
-- portal ou area;
-- fluxo ou cenario;
+- area ou portal;
+- fluxo/cenario;
 - comportamento esperado;
-- comportamento relatado;
+- comportamento obtido ou relatado;
 - modulos impactados;
-- changelog do dev.
+- changelog do dev;
+- criticidade;
+- tags.
 
-Se esses campos forem preenchidos de forma vaga, a regressao perde qualidade.
+Campos vagos enfraquecem a sugestao.
 
-## 6. Quando um chamado deve ir para o historico
+## 10. Quando salvar no Historico de Testes?
 
-O historico deve guardar validacoes que realmente agregam memoria operacional.
+Salve quando o teste tiver valor futuro:
 
-Exemplos de bons candidatos:
+- fluxo critico;
+- regra importante;
+- bug relevante;
+- validacao recorrente;
+- candidato a regressao;
+- candidato a automacao.
 
-- fluxo importante do negocio;
-- bug com impacto relevante;
-- validacao que pode virar regressao;
-- fluxo que provavelmente sera repetido em novas versoes;
-- validacao que ja aponta caminho para automacao.
+Nao salve historico apenas para volume.
 
-## 7. Como preencher um passo no Blueprint de Automacao
+## 11. Como preencher um passo no Blueprint?
 
-Um passo bom normalmente tem:
+Um passo bom tem:
 
 - titulo claro;
-- acao correta;
-- nome do elemento;
-- seletor principal ou HTML do DevTools;
-- valor digitado, quando existir;
+- acao;
+- tela ou modulo;
+- elemento;
+- tipo do elemento;
+- seletor manual ou HTML de referencia;
+- valor, se houver;
 - resultado esperado.
 
-Exemplo de passo `type`:
-
-- titulo: `Preencher nome do modelo`
-- acao: `type`
-- nome do elemento: `Descricao do modelo`
-- seletor manual: `#descricaoModelo`
-- valor digitado: `teste`
-- resultado esperado: `Campo preenchido com o nome do modelo`
-
-## 8. Posso colar o HTML inteiro do DevTools
-
-Sim.
-
-O lugar mais adequado para isso e o campo `HTML de referencia`.
-
-Esse HTML ajuda a IA ou o proprio sistema a extrair:
-
-- id;
-- name;
-- classes;
-- tipo do elemento;
-- texto visivel;
-- contexto tecnico do seletor.
-
-## 9. Qual a diferenca entre seletor manual e HTML de referencia
-
-### Seletor manual
-
-Use quando voce ja sabe qual seletor quer forcar.
-
-Exemplos:
-
-- `#descricaoModelo`
-- `.gv-botao-adicionar`
-- `[name="descricaoModelo"]`
-- `cy.contains('button', 'Salvar')`
-
-### HTML de referencia
-
-Use quando quer colar o trecho completo do DevTools para dar contexto tecnico.
-
 Exemplo:
 
-```html
-<input type="text" id="descricaoModelo" name="descricaoModelo" class="x-form-text x-form-field">
+```text
+Titulo: Preencher senha
+Acao: type
+Elemento: Campo senha
+Seletor: [data-cy='admin-password']
+Valor: {{password}}
+Resultado esperado: Campo preenchido com senha parametrizada
 ```
 
-## 10. Como registrar um select ou combo legado
+## 12. Posso colar HTML inteiro do DevTools?
 
-Se o sistema for legado, como ExtJS, nem todo combo e um `<select>` HTML real.
+Sim, no campo `HTML de referencia`. Ele ajuda a IA ou o QA a extrair id, name, classes, tipo, texto e contexto tecnico.
 
-Nesses casos, o fluxo mais seguro geralmente e:
+Se voce ja sabe o seletor correto, use `Seletor manual`.
 
-1. clicar no campo;
-2. clicar na opcao pelo texto.
+## 13. Como lidar com combo legado?
 
-Entao, em vez de um unico passo `select`, muitas vezes faz mais sentido registrar dois passos:
+Em sistemas legados, um combo pode nao ser um `<select>` real.
 
-1. abrir o combo;
-2. selecionar a opcao desejada.
+Normalmente e melhor separar:
 
-## 11. Como validar mensagem de sucesso
+1. clique para abrir o combo;
+2. clique para selecionar a opcao pelo texto.
 
-Se o sistema exibe uma mensagem como:
+## 14. Como validar mensagem de sucesso?
 
-`Modelo salvo com sucesso`
+Use uma acao de validacao/assertion.
 
-Crie um passo com:
+Exemplo esperado em Cypress:
 
-- acao: `validate`
-- nome do elemento: `Modelo salvo com sucesso`
-- resultado esperado: `Modelo salvo com sucesso`
+```js
+cy.contains('Modelo salvo com sucesso').should('be.visible')
+```
 
-## 12. O que fazer antes de recarregar a pagina
+## 15. O QA Orbit gera Cypress sozinho?
 
-No Blueprint de Automacao atual:
+Ele ajuda bastante, mas a responsabilidade depende do fluxo:
 
-- o rascunho e salvo automaticamente no navegador;
-- tambem e recomendado exportar o JSON.
+- `Blueprint de Automacao`: documenta o fluxo.
+- `Smart Recorder`: captura e exporta JSON.
+- `Automation Builder`: gera preview e estrutura artefatos.
+- `QA Runner`: executa suites ja existentes.
 
-Boas praticas:
+O usuario ainda deve revisar seletores, variaveis, assertions e dados sensiveis.
 
-1. deixe o autosave ativo;
-2. exporte o JSON periodicamente;
-3. gere o DOCX no final do fluxo.
+## 16. Como usar Testes com Banco com seguranca?
 
-## 13. Quando duplicar um passo
+Use apenas consultas de leitura. O QA Orbit bloqueia comandos perigosos e aceita inicialmente `SELECT` ou `WITH`.
 
-Use `copiar passo` quando o passo seguinte for quase igual ao anterior.
+Bom:
 
-Exemplo:
+```sql
+SELECT status, updated_at
+FROM agendamentos
+WHERE id = 123;
+```
 
-- preencher `Descricao da parcial 1`;
-- depois copiar o passo para preencher `Descricao da parcial 2`;
-- mudar apenas valor digitado e, se necessario, a legenda.
+Ruim:
 
-## 14. O QA Orbit gera o teste Cypress sozinho
+```sql
+UPDATE agendamentos SET status = 'Aprovado';
+```
 
-Nao necessariamente.
+O Assistente deve orientar o usuario a nunca alterar dados por essa aba.
 
-O QA Orbit pode:
+## 17. Para que serve Performance Smoke?
 
-- montar blueprint;
-- gravar contexto;
-- gerar DOCX, JSON e Markdown;
-- entregar material para outra IA ou para um QA montar o teste.
+Serve para obter um sinal inicial de performance de um endpoint ou fluxo HTTP.
 
-Em fluxos com Smart Recorder e QA Runner, ele ajuda a aproximar o caminho ate a automacao e execucao, mas a geracao final do teste pode continuar externa.
+Ele mede requisicoes, taxa de erro, duracao media, p95, p99 e throughput. Nao substitui teste de carga completo, teste de stress ou analise de capacidade.
 
-## 15. Como um GPT instrutor deve responder sobre o QA Orbit
+## 18. Para que serve Security Smoke?
 
-O GPT deve:
+Serve para um baseline passivo de seguranca HTTP.
 
-- responder com foco operacional;
-- diferenciar claramente o que ja existe do que e roadmap;
-- ensinar o melhor preenchimento de campos;
-- orientar o usuario passo a passo;
-- evitar respostas genericas sobre Cypress quando o contexto for QA Orbit;
-- sugerir exemplos concretos de preenchimento.
+Ele pode apontar ausencia de headers, exposicao de erro, source maps, metodos adicionais e sinais de dados sensiveis. Nao e pentest e nao faz ataque ativo.
+
+## 19. Como usar Investigacao de Bug?
+
+Preencha:
+
+- titulo do bug;
+- camada suspeita;
+- endpoint ou URL sem token;
+- payload/resposta;
+- erro ou log;
+- esperado e obtido;
+- changelog do dev;
+- arquivos suspeitos.
+
+Depois copie o prompt para IA/Codex investigar no repositorio.
+
+## 20. O que o GPT instrutor deve evitar?
+
+O GPT deve evitar:
+
+- pedir senha real;
+- aceitar token em URL;
+- inventar funcionalidade;
+- chamar roadmap de recurso atual;
+- sugerir SQL de escrita em Testes com Banco;
+- tratar Performance Smoke como teste de carga completo;
+- tratar Security Smoke como pentest;
+- sugerir seletor fragil sem avisar o risco.
+
+## 21. Resposta curta para usuario novo
+
+Comece por `Projetos`, depois registre a validacao em `Nova Analise`, anexe `Evidencias` e salve no `Historico de Testes` se tiver valor de regressao. Se o fluxo puder virar automacao, use `Smart Recorder` para capturar, `Automation Builder` para gerar/validar artefatos e `QA Runner` para executar suites Cypress.

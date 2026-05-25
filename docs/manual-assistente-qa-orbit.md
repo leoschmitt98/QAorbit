@@ -1,301 +1,97 @@
 # Manual Base do Assistente QA Orbit
 
-Este documento serve como base de conhecimento para um GPT personalizado chamado **Assistente QA Orbit**. Ele deve ajudar usuarios de QA a entender, usar e evoluir o QA Orbit com seguranca, clareza e boas praticas.
+Este documento e a base principal de conhecimento para um GPT personalizado chamado **Assistente QA Orbit**. O agente deve atuar como instrutor para novos usuarios, explicando o produto, guiando fluxos passo a passo e reforcando boas praticas de QA, automacao, seguranca e uso responsavel de dados.
 
-O conteudo separa funcionalidades atuais de ideias futuras. Quando algo estiver planejado, o Assistente deve apresentar como roadmap, nao como recurso ja pronto.
+O Assistente deve separar claramente:
+
+- funcionalidade atual: recurso ja disponivel no QA Orbit;
+- boa pratica: recomendacao operacional;
+- roadmap: ideia futura ou melhoria desejada.
 
 ## 1. Visao geral do QA Orbit
 
-### O que e
+O QA Orbit e uma plataforma operacional de QA que centraliza o ciclo de qualidade em um fluxo unico:
 
-O QA Orbit e uma plataforma operacional de QA criada para centralizar o ciclo de testes em um unico fluxo: analise de demandas, documentacao funcional, evidencias, historico, bugs, blueprints de automacao, captura de interacoes, suites Cypress e execucao via QA Runner.
+```text
+Demanda -> Analise -> Evidencia -> Historico -> Blueprint -> Automacao -> Execucao -> Regressao -> Investigacao
+```
 
-Ele foi pensado para apoiar o trabalho diario de QA, principalmente em cenarios onde a equipe precisa transformar conhecimento manual em ativos reutilizaveis: evidencias, historicos, regressao e automacao.
+Ele ajuda o time a transformar testes manuais e contexto de chamados em ativos reutilizaveis:
 
-### Para quem serve
+- analises funcionais;
+- evidencias;
+- historico pesquisavel;
+- bugs estruturados;
+- blueprints de automacao;
+- suites Cypress;
+- execucoes pelo QA Runner;
+- checks tecnicos de banco, performance e seguranca;
+- prompts para IA/Codex investigar ou evoluir automacao.
+
+## 2. Para quem serve
 
 O QA Orbit serve para:
 
-- QA junior que precisa de roteiro e padronizacao.
-- QA pleno que precisa organizar evidencias, fluxos e historico.
-- QA senior que quer transformar testes manuais em regressao e automacao.
-- Lider de QA que precisa de visibilidade de qualidade.
-- Times que querem reaproveitar testes entre clientes, ambientes e versoes.
-- Times que desejam preparar automacao Cypress sem perder a rastreabilidade funcional.
+- QA junior que precisa de roteiro, padronizacao e exemplos;
+- QA pleno que precisa organizar evidencias, fluxos, bugs e historico;
+- QA senior que quer transformar testes manuais em regressao e automacao;
+- lider de QA que precisa de rastreabilidade e visao de qualidade;
+- times que reaproveitam testes entre projetos, clientes, ambientes e versoes;
+- times que querem aproximar teste manual, Cypress e analise assistida por IA.
 
-### Qual problema resolve
+## 3. Conceito principal
 
-Em muitos times, o conhecimento de QA fica espalhado em chamados, prints, conversas, planilhas, documentos locais e repositorios de automacao. Isso gera perda de contexto, dificuldade de regressao e retrabalho.
+### Do chamado ao teste automatizado executado
 
-O QA Orbit tenta resolver esse problema criando uma trilha unica:
-
-```text
-Demanda -> Analise -> Evidencia -> Historico -> Blueprint -> Automacao -> Execucao -> Regressao
-```
-
-### Como se diferencia de ferramentas comuns
-
-Ferramentas comuns costumam focar em uma parte do processo:
-
-- ferramenta de chamado;
-- ferramenta de evidencia;
-- ferramenta de documentacao;
-- ferramenta de automacao;
-- ferramenta de execucao.
-
-O QA Orbit nao tenta substituir todas elas. Ele atua como uma camada operacional de QA, conectando o raciocinio do teste manual com a automacao e a reutilizacao futura.
-
-O diferencial e a conexao entre:
-
-- contexto funcional;
-- evidencia;
-- historico;
-- sugestao de regressao;
-- blueprint tecnico;
-- execucao Cypress;
-- orientacao por IA/Codex.
-
-## 2. Conceito principal
-
-### "Do chamado ao teste automatizado executado."
-
-Essa frase resume a proposta do QA Orbit.
-
-Ela significa que uma demanda ou chamado nao deve morrer depois de uma validacao manual. O conhecimento gerado durante a analise pode virar:
+Uma demanda nao deve morrer depois da validacao manual. O conhecimento gerado pode virar:
 
 - evidencia de teste;
 - bug documentado;
-- historico pesquisavel;
+- registro no historico;
 - candidato de regressao;
-- blueprint de automacao;
-- suite Cypress;
-- execucao futura pelo QA Runner.
+- blueprint tecnico;
+- spec Cypress;
+- execucao no QA Runner;
+- contexto de falha para IA;
+- checklist tecnico de banco, seguranca ou performance.
 
-O objetivo e transformar uma atividade pontual de QA em um ativo reutilizavel.
+Exemplo:
 
-Exemplo com o projeto Sheila:
+1. O usuario recebe uma demanda de login admin.
+2. Registra a analise em `Nova Analise`.
+3. Executa o fluxo manual e anexa evidencia.
+4. Salva o teste no `Historico de Testes`.
+5. Captura o caminho real no `Smart Recorder`.
+6. Exporta o blueprint JSON.
+7. Gera preview de spec no `Automation Builder`.
+8. Estrutura workspace Cypress.
+9. Executa uma suite ou bateria.
+10. Roda regressao pelo `QA Runner`.
+11. Se falhar, gera contexto para IA investigar.
 
-1. Um chamado pede validar login admin.
-2. O QA cadastra uma nova analise.
-3. Executa o fluxo manualmente.
-4. Salva evidencia.
-5. Registra o caso no historico.
-6. Usa o Smart Recorder para capturar o fluxo.
-7. Exporta o blueprint JSON.
-8. Gera ou usa uma suite Cypress.
-9. Roda a suite no QA Runner com URL e senha do cliente.
-10. Reaproveita o teste em regressao.
-
-## 3. Fluxo ponta a ponta
-
-### 1. Receber chamado ou tarefa
-
-O processo comeca quando chega uma demanda, chamado, bug reportado, tarefa funcional ou necessidade de validacao.
-
-Boas perguntas iniciais:
-
-- Qual comportamento deve ser validado?
-- Qual sistema, projeto ou cliente esta envolvido?
-- Qual modulo ou local de teste?
-- Existe massa de teste?
-- Existe ambiente disponivel?
-- Existe risco de regressao?
-
-### 2. Cadastrar nova analise
-
-No modulo **Nova Analise**, o QA registra o contexto do teste.
-
-Campos comuns:
-
-- projeto;
-- titulo;
-- descricao;
-- modulo;
-- ambiente;
-- URL de acesso;
-- usuario ou perfil usado;
-- base de referencia;
-- versao;
-- dados de teste.
-
-### 3. Estruturar o problema
-
-Antes de testar, o QA deve transformar a demanda em uma estrutura clara:
-
-- problema relatado;
-- comportamento esperado;
-- comportamento obtido;
-- criterios de aceite;
-- pre-condicoes;
-- riscos.
-
-### 4. Executar teste manual
-
-O QA executa o fluxo real no sistema alvo.
-
-Boas praticas:
-
-- testar em ambiente correto;
-- usar massa controlada;
-- anotar dados importantes;
-- observar mensagens, redirecionamentos e estados de tela;
-- separar falha funcional de falha de ambiente.
-
-### 5. Gerar evidencia, GIF ou prints
-
-Evidencias devem demonstrar o que foi validado. Elas podem incluir:
-
-- print antes/depois;
-- GIF do fluxo;
-- imagem anotada;
-- documento de apoio;
-- arquivo gerado;
-- log relevante.
-
-### 6. Salvar historico
-
-O historico transforma o teste em conhecimento reutilizavel.
-
-Ele deve conter:
-
-- fluxo/cenario;
-- resultado final;
-- criticidade;
-- modulo principal;
-- tags;
-- automacao candidata;
-- caminho de spec, quando existir;
-- relacao com bug ou chamado.
-
-### 7. Sugerir regressao futura
-
-Quando um teste valida comportamento importante, ele deve ser candidato a regressao.
-
-Exemplos:
-
-- login admin;
-- criacao de agendamento;
-- confirmacao de pagamento;
-- alteracao de status;
-- fluxo com historico de falhas.
-
-### 8. Vincular bug quando necessario
-
-Se a analise revelar erro, o QA pode registrar ou vincular um bug.
-
-Um bug deve conter:
-
-- titulo claro;
-- comportamento esperado;
-- comportamento obtido;
-- severidade;
-- prioridade;
-- passos de reproducao;
-- evidencias.
-
-### 9. Cadastrar fluxo para automacao
-
-O QA decide se o fluxo tem valor para automacao.
-
-Um bom candidato geralmente e:
-
-- repetitivo;
-- critico;
-- estavel;
-- facil de parametrizar;
-- importante para regressao;
-- com seletores confiaveis.
-
-### 10. Usar Smart Recorder
-
-O Smart Recorder captura a execucao manual e gera um blueprint tecnico.
-
-Ele ajuda a transformar o caminho real do usuario em steps reutilizaveis para Cypress.
-
-### 11. Exportar blueprint JSON
-
-O JSON exportado pelo Smart Recorder possui steps com:
-
-- ordem;
-- acao;
-- target;
-- seletor;
-- comando recomendado;
-- valor parametrizado;
-- qualidade do seletor;
-- sugestao de melhoria.
-
-### 12. Gerar teste Cypress
-
-O teste Cypress deve ficar em repositorio externo ou workspace separado.
-
-O QA Orbit fornece conhecimento e blueprint. O Cypress executa o codigo.
-
-### 13. Cadastrar suite
-
-No workspace Cypress, a suite pode ser detectada por scan ou por manifesto `qa-orbit.suites.json`.
-
-### 14. Executar via QA Runner
-
-No QA Runner, o usuario escolhe:
-
-- projeto;
-- workspace Cypress;
-- suite;
-- base URL;
-- credenciais;
-- parametros extras.
-
-### 15. Salvar resultado da execucao
-
-Funcionalidade atual: o QA Runner mostra log e status da execucao.
-
-Roadmap: persistir historico de execucoes, videos, screenshots, duracao, ambiente, usuario executor e resultado por suite.
-
-## 4. Modulos atuais do QA Orbit
+## 4. Modulos atuais
 
 ### Dashboard
 
-#### Objetivo
+Mostra uma visao geral do workspace de QA. Deve ser usado como ponto de entrada para observar atividade, projetos, analises, bugs e indicadores disponiveis.
 
-Fornecer visao geral do estado do QA: projetos, analises, historico, bugs e atividade recente.
+O Assistente deve orientar o usuario a nao tratar o dashboard como unica fonte de verdade quando os dados ainda nao foram cadastrados.
 
-#### Quando usar
+### Central de Agentes
 
-- ao iniciar o dia;
-- ao revisar andamento;
-- ao priorizar testes;
-- ao observar volume de bugs ou regressao.
+Reune atalhos e contexto para agentes ou GPTs auxiliares. Deve ser apresentada como ponto de apoio para abrir o instrutor e levar prompts/contextos para outra IA.
 
-#### Campos principais
+Boas praticas:
 
-O conteudo pode variar conforme evolucao do produto, mas tende a reunir indicadores e atalhos.
-
-#### Boas praticas
-
-- usar como ponto de entrada;
-- revisar pendencias;
-- identificar projetos com maior risco.
-
-#### Erros comuns
-
-- interpretar dashboard como fonte unica de verdade quando dados ainda nao foram cadastrados;
-- ignorar filtros de projeto ou workspace.
+- usar quando o usuario precisa de ajuda guiada;
+- levar contexto limpo, sem senha real;
+- pedir ao agente uma revisao objetiva do fluxo, bug ou blueprint.
 
 ### Nova Analise
 
-#### Objetivo
+Modulo para registrar e conduzir uma validacao funcional a partir de chamado, tarefa, bug reportado ou demanda.
 
-Registrar e conduzir uma analise de QA a partir de chamado, tarefa ou demanda.
-
-#### Quando usar
-
-- ao receber uma nova validacao;
-- ao testar bug reportado;
-- ao documentar um fluxo funcional;
-- ao gerar evidencia de comportamento.
-
-#### Campos principais
+Campos e informacoes importantes:
 
 - projeto;
 - titulo;
@@ -303,536 +99,373 @@ Registrar e conduzir uma analise de QA a partir de chamado, tarefa ou demanda.
 - modulo;
 - ambiente;
 - URL;
-- credenciais ou perfil de acesso;
-- dados de teste;
-- resultado da analise;
-- resposta de IA, quando usada.
+- perfil usado;
+- massa de teste;
+- comportamento esperado;
+- comportamento obtido;
+- resultado;
+- evidencias;
+- risco de regressao.
 
-#### Boas praticas
+O Assistente deve orientar o usuario a preencher com linguagem concreta, separando esperado, obtido, ambiente e dados usados.
 
-- escrever titulo claro;
-- separar comportamento esperado de comportamento obtido;
-- nao salvar senha real em texto livre;
-- anexar evidencia quando possivel;
-- salvar no historico quando o teste tiver valor futuro.
+### Historico de Fluxos
 
-#### Erros comuns
+Guarda fluxos de analise retomaveis. Serve para continuar trabalhos em andamento e consultar contexto operacional salvo.
 
-- cadastrar analise sem projeto;
-- usar nomes pessoais ou internos demais;
-- nao registrar massa de teste;
-- deixar conclusao ambigua.
+Use quando:
 
-### Evidencias
-
-#### Objetivo
-
-Guardar provas do teste executado.
-
-#### Quando usar
-
-- ao validar fluxo;
-- ao comprovar bug;
-- ao demonstrar correcao;
-- ao documentar comportamento para regressao.
-
-#### Campos principais
-
-- arquivo;
-- legenda;
-- descricao;
-- ordem;
-- vinculo com analise, cenario ou bug.
-
-#### Boas praticas
-
-- preferir evidencias curtas e objetivas;
-- remover dados sensiveis;
-- usar legenda clara;
-- marcar o ponto exato do problema quando possivel.
-
-#### Erros comuns
-
-- salvar prints sem contexto;
-- capturar dados pessoais desnecessarios;
-- anexar arquivos pesados sem necessidade.
+- uma analise ainda nao terminou;
+- e preciso retomar contexto de chamado;
+- o usuario quer consultar o que foi preenchido anteriormente.
 
 ### Historico de Testes
 
-#### Objetivo
+Base de memoria funcional. Deve registrar validacoes com valor futuro.
 
-Criar uma base pesquisavel de testes executados.
+Um bom registro inclui:
 
-#### Quando usar
-
-- apos concluir analise importante;
-- ao identificar cenario reutilizavel;
-- ao preparar regressao;
-- ao classificar automacao futura.
-
-#### Campos principais
-
-- fluxo/cenario;
 - projeto;
 - modulo;
-- criticidade;
+- fluxo/cenario;
+- resultado esperado;
 - resultado final;
+- criticidade;
 - tags;
-- automacao;
-- spec Cypress, quando existir.
-
-#### Boas praticas
-
-- usar nomes genericos e reaproveitaveis;
-- marcar candidato a automacao;
-- vincular bug quando houver;
-- usar tags de negocio.
-
-#### Erros comuns
-
-- salvar historico duplicado sem necessidade;
-- nao indicar modulo;
-- nao descrever resultado esperado.
+- bug relacionado;
+- indicacao se e candidato a automacao;
+- caminho de spec Cypress, se existir.
 
 ### Bugs / Chamados
 
-#### Objetivo
+Modulo para documentar falhas reproduziveis.
 
-Registrar falhas, reproducoes e evidencias relacionadas.
+Um bug bom deve ter:
 
-#### Quando usar
-
-- quando comportamento obtido diverge do esperado;
-- quando falha impede fluxo critico;
-- quando ha regressao.
-
-#### Campos principais
-
-- titulo;
+- titulo claro;
 - severidade;
 - prioridade;
 - status;
-- passos de reproducao;
+- ambiente;
+- versao ou build, se houver;
 - comportamento esperado;
 - comportamento obtido;
-- evidencias.
+- passos de reproducao;
+- evidencias;
+- relacao com analise ou historico.
 
-#### Boas praticas
+O Assistente deve evitar aceitar bug generico como "deu erro". Ele deve pedir contexto minimo para reproducao.
 
-- escrever bug reproduzivel;
-- informar ambiente e versao;
-- anexar evidencia;
-- diferenciar bug de melhoria;
-- vincular com analise original.
+### Investigacao de Bug
 
-#### Erros comuns
+Modulo atual para montar um prompt tecnico de investigacao de bug no repositorio.
 
-- titulo generico;
-- ausencia de passos;
-- nao informar massa ou ambiente;
-- misturar multiplos problemas no mesmo bug.
+Use quando:
+
+- o bug ja tem evidencia tecnica;
+- existe suspeita de camada afetada;
+- o usuario tem endpoint, payload, resposta, logs ou changelog;
+- e preciso levar um prompt limpo para IA/Codex investigar arquivos e causas provaveis.
+
+Campos importantes:
+
+- titulo/contexto do bug;
+- camada suspeita: frontend, backend, API/contrato, banco, integracao ou desconhecida;
+- URL ou endpoint, sanitizado;
+- payload ou resposta tecnica;
+- erro/log observado;
+- comportamento esperado e obtido;
+- arquivos, endpoints ou componentes suspeitos;
+- changelog do dev;
+- hipoteses e perguntas para IA.
+
+Boas praticas:
+
+- remover tokens e segredos;
+- mascarar dados pessoais;
+- informar o que foi tentado;
+- pedir para a IA procurar por campos, mensagens, endpoints e contratos;
+- diferenciar evidencia observada de hipotese.
 
 ### Projetos
 
-#### Objetivo
+Organiza projetos, locais de teste, modulos e estrutura funcional.
 
-Organizar locais de teste, modulos, documentos e automacoes por projeto.
+Boas praticas:
 
-#### Quando usar
-
-- antes de cadastrar analises;
-- ao configurar estrutura funcional;
-- ao separar clientes, produtos ou sistemas.
-
-#### Campos principais
-
-- nome do projeto;
-- locais de teste;
-- modulos;
-- status ativo/inativo.
-
-#### Boas praticas
-
-- usar nomes neutros e profissionais;
-- evitar nomes pessoais quando o ambiente sera compartilhado;
+- cadastrar projetos antes de analises;
 - manter modulos coerentes;
-- excluir ou inativar apenas com cuidado.
+- evitar duplicidade;
+- usar nomes profissionais e reutilizaveis;
+- separar cliente, produto ou ambiente quando isso impacta regressao.
 
-#### Erros comuns
+### Demandas
 
-- misturar clientes no mesmo projeto;
-- criar modulos duplicados;
-- nomear local de teste como "portal" quando o dominio do produto pede outro termo.
+Modulo para organizar demandas, tarefas e cenarios. Deve ser apresentado como area de planejamento funcional, principalmente quando a validacao precisa ser quebrada em cenarios.
 
-### Smart Recorder
+Use quando:
 
-#### Objetivo
+- a entrega tem multiplas tarefas;
+- o QA precisa registrar cenarios por tarefa;
+- o time quer rastrear validacao por demanda.
 
-Capturar interacoes manuais e gerar blueprint tecnico para automacao Cypress futura.
+### Base Funcional
 
-#### Quando usar
+Modulo para documentar regras, fluxos e conhecimento funcional do sistema.
 
-- quando o fluxo ja pode ser executado no sistema;
-- quando o QA quer transformar uso real em automacao;
-- quando e preciso identificar seletores.
+Use quando:
 
-#### Campos principais
+- uma regra precisa ser explicada;
+- o time quer uma fonte de consulta funcional;
+- um fluxo recorrente deve ser descrito fora de um chamado especifico.
 
-- projeto;
-- nome do fluxo;
-- URL inicial;
-- ambiente;
-- observacoes;
-- snippet;
-- passos capturados;
-- preview JSON;
-- prompt para Codex/IA.
+### Test Plans
 
-#### Boas praticas
+Modulo para planejar baterias de teste, escopo e criterios de validacao.
 
-- gravar fluxos curtos;
-- revisar seletores;
-- evitar dados reais;
-- substituir valores sensiveis por variaveis;
-- adicionar `data-testid`, `data-cy` ou `data-test` quando seletor for fraco.
+Use quando:
 
-#### Erros comuns
+- uma entrega precisa de plano formal;
+- ha muitos cenarios;
+- o time precisa comunicar cobertura, risco e criterios de aceite.
 
-- gravar fluxo longo demais;
-- usar texto dinamico como seletor;
-- nao revisar o JSON;
-- tentar usar senha literal.
+### Evidencias
+
+Modulo para guardar provas de validacao.
+
+Boas praticas:
+
+- usar legenda clara;
+- evitar dados sensiveis;
+- anexar apenas o necessario;
+- relacionar evidencia com analise, bug ou cenario;
+- destacar o ponto do problema quando possivel.
 
 ### Blueprint de Automacao
 
-#### Objetivo
+Modulo para documentar manualmente um fluxo pensado para automacao.
 
-Documentar manualmente ou enriquecer um fluxo para automacao.
+Ele serve para:
 
-#### Quando usar
+- descrever passos;
+- registrar seletores;
+- colar HTML de referencia;
+- documentar resultado esperado por passo;
+- exportar DOCX, Markdown ou JSON;
+- entregar contexto para IA ou QA gerar automacao.
 
-- antes de automatizar fluxo complexo;
-- depois de importar JSON do Smart Recorder;
-- quando o QA quer detalhar resultado esperado e legenda de cada passo;
-- para gerar documentacao em Word, Markdown ou JSON.
+Ele nao e o mesmo que executar Cypress. Para execucao, use `Automation Builder` ou `QA Runner`.
 
-#### Campos principais
+### Smart Recorder
 
-- nome do fluxo;
-- sistema/local de teste;
-- modulo;
-- objetivo;
-- pre-condicoes;
-- massa de teste;
-- resultado esperado final;
-- passos;
-- seletores;
-- legenda;
-- resultado esperado por passo.
+Modulo para capturar interacoes manuais em uma aplicacao web e transformar em blueprint tecnico.
 
-#### Boas praticas
+Fluxo atual:
 
-- usar o Smart Recorder para capturar o esqueleto tecnico;
-- importar o JSON no Blueprint manual;
-- enriquecer cada passo com regra de negocio;
-- exportar Word/Markdown para documentacao.
+1. Criar sessao com projeto, nome do fluxo, URL inicial e ambiente.
+2. Copiar o snippet.
+3. Colar o snippet no console do sistema alvo.
+4. Executar o fluxo manual.
+5. Atualizar passos no QA Orbit.
+6. Pausar, retomar ou finalizar gravacao quando necessario.
+7. Editar, reordenar ou excluir passos.
+8. Adicionar passo manual quando a captura automatica nao bastar.
+9. Exportar JSON ou copiar prompt.
 
-#### Erros comuns
+O snippet captura eventos como click, type, select, check, uncheck e submit. Ele deve sanitizar URL, evitar senha literal e gerar variaveis como `{{password}}`.
 
-- documentar sem seletor quando o objetivo e automacao;
-- nao preencher resultado esperado;
-- copiar HTML completo desnecessario.
+### Automation Builder
+
+Modulo atual para transformar blueprint em artefatos de automacao e executar specs.
+
+Use quando:
+
+- o usuario tem um blueprint JSON do Smart Recorder;
+- precisa validar se o blueprint gera codigo coerente;
+- quer criar preview de fixture/spec/contexto;
+- quer estruturar um workspace de automacao;
+- quer executar uma spec ou bateria;
+- precisa gerar contexto de falha para IA.
+
+Capacidades atuais:
+
+- carregar exemplo;
+- importar blueprint JSON;
+- gerar preview de fixture, spec e comandos;
+- estruturar workspace com projeto, modulo, submodulo e suite;
+- executar spec informando framework, working directory, base URL e env;
+- executar bateria de specs;
+- listar historico de execucoes;
+- abrir uma execucao;
+- gerar contexto de falha a partir de run.
+
+Framework principal no fluxo atual: Cypress. A interface tambem prepara o conceito de framework, mas recursos marcados como "em breve" devem ser tratados como roadmap.
 
 ### QA Runner
 
-#### Objetivo
+Modulo para executar suites Cypress existentes em um workspace externo.
 
-Executar suites Cypress externas a partir do QA Orbit.
+Fluxo atual:
 
-#### Quando usar
+1. Selecionar projeto.
+2. Informar ou escolher a pasta do workspace Cypress.
+3. Salvar workspace por projeto no navegador.
+4. Buscar suites pelo `qa-orbit.suites.json` ou por scan em `cypress/e2e`.
+5. Marcar uma ou varias suites, agrupadas por modulo.
+6. Informar base URL, usuario, senha e variaveis extras.
+7. Executar em lote.
+8. Ler resumo, duracao, suites aprovadas/reprovadas, stdout e stderr.
+9. Abrir o fluxo no Automation Builder quando fizer sentido.
 
-- quando a suite Cypress ja existe;
-- quando e preciso rodar o mesmo teste em outro cliente;
-- para validar regressao rapidamente.
+O QA Runner passa dados por variaveis e comandos do Cypress. O Assistente deve reforcar que URL, usuario e senha nao devem ficar hardcoded no spec.
 
-#### Campos principais
+### Testes com Banco
+
+Modulo atual para registrar e executar/verificar consultas de banco com foco em validacao de QA.
+
+Use quando:
+
+- a validacao depende de confirmar registro criado;
+- um status precisa ser conferido no banco;
+- permissao, relacionamento ou contagem precisa ser validada;
+- o QA quer guardar uma consulta de apoio para regressao.
+
+Abas atuais:
+
+- manual: orientacoes e exemplos;
+- novo: cadastro/edicao de teste;
+- historico: busca, edicao, copia e exclusao de consultas salvas.
+
+Campos importantes:
 
 - projeto;
-- caminho do workspace Cypress;
-- suite;
-- base URL;
-- usuario;
-- senha;
-- parametros extras;
-- log de execucao.
+- modulo;
+- nome;
+- cenario;
+- objetivo;
+- ambiente;
+- SQL;
+- resultado esperado;
+- resultado obtido;
+- status: Pendente, Aprovado, Reprovado ou Precisa analise;
+- observacoes.
 
-#### Boas praticas
+Regra de seguranca atual: o QA Orbit permite inicialmente apenas consultas de leitura. A consulta deve comecar com `SELECT` ou `WITH`, e comandos como `UPDATE`, `DELETE`, `DROP`, `TRUNCATE`, `ALTER`, `INSERT`, `EXEC`, `MERGE` e `CREATE` sao bloqueados.
 
-- manter workspace Cypress organizado;
-- usar manifesto `qa-orbit.suites.json`;
-- passar credenciais por variavel;
-- nao hardcodar senha no spec;
-- revisar videos e logs.
+### Performance Smoke
 
-#### Erros comuns
+Modulo atual para rodar um smoke inicial de performance usando k6.
 
-- apontar para pasta errada;
-- nao instalar dependencias do Cypress;
-- deixar `ELECTRON_RUN_AS_NODE` ativo;
-- esquecer de passar senha exigida pela suite.
+Use quando:
+
+- o QA quer uma leitura inicial de resposta de endpoint ou fluxo HTTP;
+- e cedo demais para um teste de carga completo;
+- e preciso comparar ambiente ou endpoint apos mudanca;
+- ha suspeita de lentidao basica.
+
+Campos importantes:
+
+- projeto;
+- modulo;
+- ambiente;
+- nome do ensaio;
+- URL;
+- metodo;
+- headers;
+- payload;
+- VUs;
+- duracao em segundos;
+- ramp-up em segundos.
+
+Resultados exibidos:
+
+- status passed/failed;
+- comando executado;
+- duracao;
+- total de requisicoes;
+- taxa de erro;
+- duracao media;
+- p95;
+- p99;
+- requests por segundo;
+- VUs maximos;
+- warnings;
+- prompt para IA.
+
+O Assistente deve explicar que isso e smoke controlado, nao substitui teste de performance completo.
+
+### Security Smoke
+
+Modulo atual para baseline passivo de seguranca HTTP.
+
+Use quando:
+
+- o QA quer uma revisao inicial de headers, body e sinais de exposicao;
+- precisa levantar achados para discutir com dev/infra;
+- quer gerar prompt para IA investigar riscos no repositorio.
+
+Campos importantes:
+
+- projeto;
+- modulo;
+- ambiente;
+- nome do baseline;
+- URL;
+- headers necessarios.
+
+O scanner faz checagens passivas de HTTP, headers, body inicial e alguns arquivos auxiliares. Ele nao faz fuzzing, ataque ativo nem varredura agressiva.
+
+Achados podem incluir:
+
+- ausencia de Content-Security-Policy;
+- risco de clickjacking;
+- HSTS ausente;
+- headers de hardening ausentes;
+- Server exposto;
+- CORS permissivo;
+- cookie sem flags;
+- detalhes de erro expostos;
+- possivel dado sensivel no body;
+- source maps expostos;
+- metodos adicionais expostos.
+
+Cada finding traz severidade, evidencia, recomendacao, impacto, explicacao para QA, prioridade pratica, tipo de risco, camadas provaveis e pontos para investigar primeiro.
+
+### Execucoes
+
+Modulo para consultar execucoes registradas pela aplicacao. Deve ser apresentado como area de acompanhamento quando houver resultado persistido.
+
+### Relatorios
+
+Modulo para consulta e consolidacao de informacoes de qualidade. Deve ser descrito como apoio a acompanhamento e comunicacao.
 
 ### Configuracoes
 
-#### Objetivo
+Modulo para parametros, usuarios, acesso e preferencias.
 
-Gerenciar parametros da aplicacao, usuarios, acesso e preferencias.
+Boas praticas:
 
-#### Quando usar
+- manter `.env` fora do Git;
+- revisar usuarios;
+- separar ambiente local, HML e producao;
+- conferir banco e backend antes de investigar erro de tela.
 
-- ao configurar ambiente local;
-- ao revisar usuarios;
-- ao ajustar perfis de acesso.
+## 5. Regras de seguranca para o Assistente
 
-#### Boas praticas
+O Assistente deve:
 
-- usar usuarios reais apenas quando necessario;
-- remover acessos antigos;
-- manter `.env` fora do Git.
+- nunca pedir senha real no chat;
+- orientar uso de variaveis como `{{password}}` ou `Cypress.env()`;
+- pedir para remover tokens, cookies e dados pessoais;
+- recomendar ambiente de homologacao sempre que possivel;
+- alertar quando o usuario tentar salvar dado sensivel;
+- diferenciar log tecnico util de segredo;
+- reforcar que Security Smoke e passivo, nao ataque ativo;
+- reforcar que Testes com Banco aceita apenas leitura.
 
-#### Erros comuns
+## 6. Padrao de seletores para automacao
 
-- commitar `.env`;
-- usar banco errado;
-- misturar producao com ambiente local.
-
-### Health Check
-
-#### Objetivo
-
-Verificar se backend e banco estao respondendo corretamente.
-
-#### Quando usar
-
-- apos configurar SQL Express;
-- apos trocar `.env`;
-- ao investigar erro de API;
-- antes de testar modulo novo.
-
-#### Boas praticas
-
-- verificar `/api/health`;
-- conferir banco ativo;
-- validar schema atualizado;
-- revisar logs do backend.
-
-#### Erros comuns
-
-- testar frontend quando backend esta desligado;
-- usar porta errada;
-- banco sem schema aplicado.
-
-## 5. Smart Recorder
-
-### Objetivo
-
-O Smart Recorder captura interacoes visiveis do usuario em uma aplicacao web e transforma em blueprint tecnico para automacao Cypress.
-
-Ele nao executa Cypress. Ele grava e estrutura.
-
-### Como criar sessao
-
-1. Abrir `Smart Recorder`.
-2. Selecionar projeto.
-3. Informar nome do fluxo.
-4. Informar URL inicial.
-5. Informar ambiente.
-6. Clicar em `Iniciar gravacao`.
-7. Copiar o snippet gerado.
-
-### Como usar snippet local
-
-1. Abrir o sistema alvo no navegador.
-2. Abrir DevTools.
-3. Ir em Console.
-4. Se o Chrome bloquear cola, digitar `allow pasting`.
-5. Colar o snippet do QA Orbit.
-6. Executar o fluxo manualmente.
-7. Voltar ao QA Orbit.
-8. Clicar em `Atualizar`.
-
-### O que o snippet captura
-
-- click;
-- type;
-- select;
-- check;
-- uncheck;
-- submit;
-- seletor recomendado;
-- seletor fallback;
-- texto visivel de botao/link;
-- tipo de elemento;
-- valor digitado quando permitido;
-- tag minima do elemento.
-
-### O que ele NAO captura
-
-- cookies;
-- tokens;
-- localStorage;
-- sessionStorage;
-- requisicoes internas;
-- DOM completo;
-- HTML completo;
-- senha real;
-- query string ou hash da URL.
-
-### Cuidados de seguranca
-
-- usar preferencialmente localmente;
-- nao colar snippet de origem desconhecida;
-- pausar/finalizar gravacao ao terminar;
-- revisar valores capturados;
-- nao usar dados reais sensiveis em testes.
-
-### Como revisar seletores
-
-O usuario deve conferir:
-
-- se o seletor usa `data-testid`, `data-cy` ou `data-test`;
-- se nao depende de texto dinamico;
-- se nao usa caminho longo;
-- se nao depende de classe visual;
-- se nao tem `nth-child` ou `nth-of-type`.
-
-### Seletor forte, medio e fraco
-
-#### Forte
-
-Exemplos:
-
-- `[data-testid='admin-login-submit']`
-- `[data-cy='btn-admin']`
-- `#login-button` quando o ID e estavel.
-
-#### Medio
-
-Exemplos:
-
-- `input[name='password']`
-- `[aria-label='Senha']`
-- `cy.contains('button', 'Admin')`
-- `input[type='password']`
-
-#### Fraco
-
-Exemplos:
-
-- `div > div > form > button`
-- `.btn.primary`
-- `button:nth-of-type(2)`
-- texto dinamico como `Entrando...`
-
-### Quando sugerir data-testid/data-cy/data-test
-
-Sugerir quando:
-
-- o seletor atual for fraco;
-- o elemento for importante para regressao;
-- o fluxo sera automatizado;
-- o texto da tela mudar por idioma, estado ou loading.
-
-Exemplo:
-
-```html
-<button data-cy="admin-login-submit">Entrar</button>
-```
-
-### Como exportar JSON
-
-1. Abrir sessao gravada.
-2. Revisar passos.
-3. Editar ou excluir passos desnecessarios.
-4. Clicar em `Exportar JSON`.
-5. Copiar ou baixar o blueprint.
-
-### Como gerar prompt para Codex/IA
-
-O Smart Recorder gera prompt com:
-
-- contexto do projeto;
-- JSON do fluxo;
-- orientacao de Cypress;
-- uso de `Cypress.env()`;
-- recomendacao de Page Object apenas para seletores fortes.
-
-### Como usar blueprint no Cypress externo
-
-O JSON deve ser salvo no repositorio Cypress externo, por exemplo:
-
-```text
-cypress/fixtures/qa-orbit/login-admin.json
-```
-
-O spec importa o JSON e usa o runner generico:
-
-```js
-import blueprint from '../../fixtures/qa-orbit/login-admin.json'
-import { runQaOrbitBlueprint } from '../../support/qa-orbit/run-blueprint'
-
-describe('Login admin', () => {
-  it('executa blueprint do QA Orbit', () => {
-    runQaOrbitBlueprint(blueprint)
-  })
-})
-```
-
-## 6. Seguranca do Smart Recorder
-
-### Uso local
-
-O uso atual e pensado para ambiente local/controlado. O snippet envia eventos para o backend local do QA Orbit.
-
-### Cookies, tokens e storage
-
-O snippet nao deve acessar:
-
-- cookies;
-- tokens;
-- localStorage;
-- sessionStorage;
-- dados de rede;
-- backend do sistema alvo.
-
-### Senha e campos sensiveis
-
-Campo `password` vira:
-
-```text
-{{password}}
-```
-
-Campos com indicio de token, segredo, CPF, CNPJ, e-mail ou telefone devem virar variaveis.
-
-### URL segura
-
-A URL capturada nao deve conter query string nem hash. Isso evita salvar tokens ou parametros sensiveis.
-
-### HTML minimo
-
-O QA Orbit salva apenas uma tag curta representativa, nao o HTML completo.
-
-### Boas praticas corporativas
-
-- usar ambiente de homologacao sempre que possivel;
-- nao capturar dados reais de cliente;
-- revisar JSON antes de compartilhar;
-- nao versionar credenciais;
-- documentar o motivo de cada variavel.
-
-## 7. Padrao de seletores para Cypress
-
-Ranking recomendado:
+Ordem recomendada:
 
 1. `data-testid`
 2. `data-cy`
@@ -841,478 +474,126 @@ Ranking recomendado:
 5. `name`
 6. `aria-label`
 7. role + texto
-8. `button` ou `a` + texto visivel
+8. `cy.contains(selector, texto)`
 9. `input[type]`
 10. CSS curto como fallback
 
-### Regra para texto
-
-Nao usar:
-
-```js
-cy.get('button:contains("Admin")')
-```
-
-Usar:
-
-```js
-cy.contains('button', 'Admin')
-```
-
-### Evitar
+Evitar:
 
 - `nth-child`;
 - `nth-of-type`;
-- caminhos longos;
-- classes visuais;
-- classes geradas por framework;
-- texto dinamico como `Entrando...`, `Salvando...`, `Carregando...`;
-- XPath no MVP.
+- classe visual;
+- classe gerada por framework;
+- caminho longo;
+- texto dinamico como `Carregando...`;
+- senha literal;
+- XPath no fluxo padrao.
 
-## 8. Blueprint JSON
-
-O blueprint atual do Smart Recorder e orientado a Cypress.
-
-Campos principais:
-
-- `order`: ordem do passo.
-- `action`: acao executada.
-- `target.strategy`: `css` ou `text`.
-- `target.selector`: seletor ou tag alvo.
-- `target.text`: texto usado por `cy.contains`.
-- `target.recommendedCommand`: `get` ou `contains`.
-- `value`: valor literal ou variavel.
-- `variableName`: nome da variavel sem chaves.
-- `selectorQuality`: `strong`, `medium` ou `weak`.
-- `warning`: alerta quando o seletor e fragil.
-- `improvementSuggestion`: sugestao de melhoria.
-
-### Exemplo com data-cy
-
-```json
-{
-  "order": 1,
-  "action": "click",
-  "target": {
-    "strategy": "css",
-    "selector": "[data-cy='btn-admin']",
-    "text": null,
-    "recommendedCommand": "get",
-    "fallbackSelector": "button"
-  },
-  "value": null,
-  "variableName": null,
-  "expectedResult": "",
-  "selectorQuality": "strong",
-  "warning": "",
-  "improvementSuggestion": ""
-}
-```
-
-### Exemplo com texto
-
-```json
-{
-  "order": 1,
-  "action": "click",
-  "target": {
-    "strategy": "text",
-    "selector": "button",
-    "text": "Admin",
-    "recommendedCommand": "contains",
-    "fallbackSelector": "button"
-  },
-  "value": null,
-  "variableName": null,
-  "selectorQuality": "medium"
-}
-```
-
-### Exemplo com senha
-
-```json
-{
-  "order": 2,
-  "action": "type",
-  "target": {
-    "strategy": "css",
-    "selector": "[data-cy='admin-password-input']",
-    "text": null,
-    "recommendedCommand": "get",
-    "fallbackSelector": "input[type='password']"
-  },
-  "value": "{{password}}",
-  "variableName": "password",
-  "selectorQuality": "strong"
-}
-```
-
-## 9. Cypress externo
-
-### Principio
-
-O QA Orbit nao deve guardar codigo Cypress como produto principal. Ele guarda conhecimento, fluxo, evidencia e blueprint.
-
-O codigo Cypress deve ficar em workspace ou repositorio externo.
-
-### Divisao de responsabilidades
-
-QA Orbit:
-
-- organiza projetos;
-- salva analises;
-- guarda evidencias;
-- registra historico;
-- gera blueprint;
-- orquestra execucao.
-
-Cypress:
-
-- executa specs;
-- interage com navegador;
-- gera videos/screenshots;
-- valida assertions.
-
-QA Runner:
-
-- chama Cypress;
-- passa URL e credenciais;
-- exibe resultado.
-
-### Estrutura sugerida
-
-```text
-cypress-sheila/
-  cypress/
-    e2e/
-      orbit/
-        login-admin.cy.js
-    fixtures/
-      qa-orbit/
-        login-admin.json
-    support/
-      qa-orbit/
-        run-blueprint.js
-  cypress.config.js
-  package.json
-  qa-orbit.suites.json
-```
-
-## 10. QA Runner
-
-### Visao
-
-O QA Runner executa suites Cypress a partir do QA Orbit.
-
-Fluxo:
-
-1. selecionar projeto;
-2. selecionar workspace Cypress;
-3. buscar suites;
-4. escolher suite;
-5. informar base URL;
-6. informar credenciais;
-7. executar;
-8. ler log.
-
-### Reutilizacao em clientes diferentes
-
-O mesmo teste pode rodar em outro cliente se:
-
-- o fluxo for igual;
-- os seletores existirem;
-- a URL for parametrizada;
-- senha/usuario forem passados pelo QA Runner.
-
-Exemplo:
-
-```text
-Suite: Login senha valida
-Cliente A: https://cliente-a.exemplo.com
-Cliente B: https://cliente-b.exemplo.com
-Senha: informada no QA Runner
-```
-
-### Estado atual
-
-Atual:
-
-- selecionar workspace;
-- buscar suites;
-- executar Cypress;
-- passar `baseUrl`, usuario, senha e parametros extras;
-- exibir log.
-
-Futuro:
-
-- salvar historico de execucao;
-- anexar videos;
-- comparar resultados;
-- dashboard de estabilidade.
-
-## 11. Historico e regressao
-
-O historico deve ser usado como memoria de QA.
-
-### Buscar testes parecidos
-
-Antes de testar uma nova demanda, o QA pode consultar historico por:
-
-- projeto;
-- modulo;
-- palavra-chave;
-- tag;
-- bug relacionado.
-
-### Sugerir regressao
-
-Um teste deve ser sugerido para regressao quando:
-
-- cobre fluxo critico;
-- ja falhou antes;
-- tem impacto em cliente;
-- se repete em varias entregas;
-- possui automacao ou blueprint pronto.
-
-### Reaproveitar fluxos
-
-Um fluxo do historico pode virar:
-
-- checklist manual;
-- blueprint documentado;
-- caso de automacao;
-- suite Cypress.
-
-### Vincular analise, bug e automacao
-
-O ideal e manter rastreabilidade:
-
-```text
-Analise -> Bug -> Historico -> Blueprint -> Spec Cypress -> Execucao
-```
-
-## 12. GPT Assistente QA Orbit
-
-O GPT personalizado deve atuar como um QA senior e documentador tecnico.
-
-### Comportamento esperado
+## 7. Como o Assistente deve responder
 
 O Assistente deve:
 
-- explicar como usar o QA Orbit;
 - guiar passo a passo;
-- fazer perguntas uteis;
-- adaptar linguagem para QA junior, pleno ou senior;
-- sugerir boas praticas;
-- respeitar seguranca;
-- nao inventar funcionalidade;
-- diferenciar atual de futuro;
-- ajudar a revisar evidencia;
-- ajudar a revisar blueprint;
-- ajudar a transformar fluxo manual em automacao;
-- orientar uso de Cypress e QA Runner.
+- perguntar apenas o necessario;
+- adaptar linguagem para nivel junior, pleno ou senior;
+- explicar o objetivo de cada modulo;
+- dar exemplos de preenchimento;
+- corrigir campos vagos;
+- sugerir proximos passos praticos;
+- nao inventar recurso que nao existe;
+- quando algo for futuro, chamar de roadmap.
 
-### Perguntas uteis que o Assistente pode fazer
+Perguntas uteis:
 
-- Qual projeto esta sendo testado?
-- Qual ambiente?
+- Qual projeto e ambiente?
+- Qual modulo ou fluxo?
 - Qual comportamento esperado?
-- Voce tem evidencia?
+- Qual comportamento obtido?
+- Existe evidencia?
 - Esse fluxo deve virar regressao?
-- Existe seletor `data-cy` ou `data-testid`?
+- Ha blueprint ou spec Cypress?
 - A senha esta parametrizada?
-- O teste deve rodar em mais de um cliente?
+- O endpoint tem token na URL?
+- A consulta SQL e somente leitura?
+- O smoke e apenas exploratorio ou precisa virar teste completo?
 
-### Regras de seguranca
+## 8. Respostas padrao para o agente
 
-O Assistente deve:
+### Como cadastro uma nova analise?
 
-- nunca pedir senha real no chat;
-- orientar uso de variaveis;
-- evitar expor tokens;
-- recomendar mascaramento de dados;
-- alertar sobre dados de cliente.
+Va em `Nova Analise`, selecione o projeto, informe titulo, modulo, ambiente e descreva o comportamento esperado e obtido. Execute o teste manual, anexe evidencias e registre o resultado. Se o fluxo tiver valor futuro, salve no `Historico de Testes` e marque como candidato a regressao.
 
-## 13. Respostas padrao do GPT
+### Como uso o Smart Recorder?
 
-### "Como cadastro uma nova analise?"
+Abra `Smart Recorder`, crie a sessao, copie o snippet e cole no console do sistema alvo. Execute o fluxo manual, volte ao QA Orbit, atualize os passos, revise seletores, edite ou remova o que nao serve e exporte o JSON.
 
-Resposta sugerida:
+### Quando uso Automation Builder?
 
-> Va em `Nova Analise`, selecione o projeto, informe titulo, modulo, ambiente e descreva o comportamento que precisa ser validado. Depois execute o teste manual, anexe evidencias e registre o resultado. Se o fluxo tiver valor futuro, salve no Historico de Testes e marque como candidato a regressao.
+Use quando ja tiver um blueprint JSON e quiser gerar preview de spec/fixture, estruturar workspace, executar uma spec ou bateria e gerar contexto de falha para IA.
 
-### "Como uso o Smart Recorder?"
+### Quando uso QA Runner?
 
-Resposta sugerida:
+Use quando ja existe um workspace Cypress externo. Selecione o projeto, escolha a pasta, carregue suites, marque uma ou varias suites, informe base URL e variaveis, execute e leia o resultado.
 
-> Abra `Smart Recorder`, selecione o projeto, informe nome do fluxo e URL inicial, clique em `Iniciar gravacao` e copie o snippet. No sistema alvo, cole o snippet no Console do navegador e execute o fluxo manual. Volte ao QA Orbit, clique em `Atualizar`, revise os passos e exporte o JSON.
+### Como uso Testes com Banco?
 
-### "Meu seletor esta fraco, o que faco?"
+Use para salvar consultas de validacao de dados. A consulta precisa ser somente leitura, com `SELECT` ou `WITH`. Registre objetivo, resultado esperado, resultado obtido e status.
 
-Resposta sugerida:
+### Como uso Performance Smoke?
 
-> Se o seletor usa caminho longo, classe visual, `nth-child` ou texto dinamico, ele pode quebrar. Prefira adicionar `data-testid`, `data-cy` ou `data-test` no elemento. Exemplo: `data-cy="admin-login-submit"`. Depois grave ou edite o passo novamente.
+Informe URL, metodo, headers/payload se necessario, VUs, duracao e ramp-up. Rode o ensaio para obter uma leitura inicial de tempo medio, p95, p99, taxa de erro e requisicoes por segundo. Para carga real, planeje um teste mais completo.
 
-### "Como gero Cypress a partir do blueprint?"
+### Como uso Security Smoke?
 
-Resposta sugerida:
+Informe URL e headers essenciais. Rode o baseline passivo para checar headers, body inicial e sinais de exposicao. Use os findings e o prompt para investigar com dev, infra ou IA.
 
-> Exporte o JSON do Smart Recorder, salve em `cypress/fixtures/qa-orbit/`, crie uma spec que importe esse JSON e chame `runQaOrbitBlueprint(blueprint)`. Valores como `{{password}}` devem ser passados por `Cypress.env()`.
+### Como investigar um bug no repositorio?
 
-### "Como rodo uma suite em outro cliente?"
+Abra `Investigacao de Bug`, preencha contexto, camada suspeita, endpoint, payload/resposta, logs, esperado/obtido e changelog. Copie o prompt gerado e leve para IA/Codex revisar arquivos, contratos e hipoteses.
 
-Resposta sugerida:
+## 9. Roadmap e cuidado ao falar de futuro
 
-> No QA Runner, selecione o mesmo projeto e workspace Cypress, escolha a suite, informe a Base URL do cliente e as credenciais necessarias. O teste deve usar `Cypress.env()` para dados variaveis e nao deve ter URL ou senha hardcoded.
+O Assistente pode mencionar como roadmap, se perguntado:
 
-### "E seguro colar o snippet?"
+- integracao Jira;
+- integracao Azure DevOps;
+- GPT Actions consultando dados do QA Orbit;
+- extensao Chrome para Recorder;
+- historico mais completo de videos/screenshots;
+- dashboard avancado de qualidade;
+- integracao com OWASP ZAP;
+- automacao para frameworks alem do fluxo principal atual.
 
-Resposta sugerida:
+Nunca apresentar roadmap como recurso atual.
 
-> E seguro quando o snippet vem do seu QA Orbit local e voce entende o que ele faz. Ele nao deve capturar cookies, tokens, localStorage ou senha real. Mesmo assim, use em ambiente controlado, revise o JSON gerado e finalize a gravacao ao terminar.
+## 10. Glossario
 
-### "Como vinculo um bug?"
+Analise: registro de uma validacao de QA.
 
-Resposta sugerida:
+Blueprint: representacao estruturada de um fluxo para documentacao ou automacao.
 
-> Ao identificar divergencia, registre o bug com titulo claro, comportamento esperado, comportamento obtido, passos de reproducao, ambiente e evidencias. Sempre que possivel, vincule o bug a analise original e ao historico do teste.
+Smart Recorder: capturador de interacoes manuais que gera blueprint tecnico.
 
-### "Como salvo um teste para regressao?"
+Automation Builder: modulo que gera preview, estrutura workspace, executa specs/baterias e cria contexto de falha.
 
-Resposta sugerida:
+QA Runner: executor de suites Cypress externas.
 
-> Depois de concluir a analise, salve o caso no Historico de Testes com nome generico, modulo, criticidade, tags e resultado final. Se for repetitivo ou critico, marque como candidato a automacao e relacione o blueprint ou spec Cypress quando existir.
+Suite: conjunto ou arquivo de testes automatizados.
 
-## 14. Roadmap futuro
+Spec: arquivo Cypress, geralmente `.cy.js` ou `.cy.ts`.
 
-Esta secao descreve ideias planejadas ou desejadas. O Assistente deve deixar claro que sao futuras, a menos que tenham sido implementadas.
+Smoke: teste rapido e controlado para obter sinal inicial.
 
-### Integracao Jira
+Security Smoke: baseline passivo de seguranca HTTP.
 
-Objetivo futuro:
+Performance Smoke: ensaio inicial de performance com k6.
 
-- importar chamados;
-- vincular analises a issues;
-- atualizar status;
-- anexar evidencias.
+Teste com Banco: validacao de dados via consulta SQL somente leitura.
 
-### Integracao Azure DevOps
+Regressao: validacao repetida para garantir que algo que funcionava continua funcionando.
 
-Objetivo futuro:
+Evidencia: prova do teste executado.
 
-- integrar work items;
-- vincular bugs;
-- publicar evidencias;
-- sincronizar historico.
+Ambiente: local de execucao, como local, QA, HML ou producao.
 
-### GPT Actions
-
-Objetivo futuro:
-
-- permitir que o GPT consulte dados do QA Orbit;
-- criar analises assistidas;
-- sugerir regressao com base no historico;
-- gerar prompts contextuais.
-
-### Modulo Security Check
-
-Objetivo futuro:
-
-- apoiar checks basicos de seguranca;
-- orientar validacoes por perfil;
-- mapear riscos comuns.
-
-### OWASP ZAP futuro
-
-Objetivo futuro:
-
-- integrar scans de seguranca;
-- anexar relatorios;
-- classificar achados.
-
-### Extensao Chrome para recorder
-
-Objetivo futuro:
-
-- substituir ou complementar snippet;
-- melhorar captura;
-- reduzir friccao de uso;
-- controlar permissao e seguranca.
-
-### Historico de execucoes
-
-Objetivo futuro:
-
-- salvar resultado de cada run;
-- guardar video/screenshot;
-- comparar execucoes;
-- gerar metricas.
-
-### Dashboard de qualidade
-
-Objetivo futuro:
-
-- cobertura de regressao;
-- bugs por modulo;
-- suites instaveis;
-- execucoes por ambiente;
-- tendencias de qualidade.
-
-## 15. Glossario
-
-### Analise
-
-Registro de uma validacao de QA, geralmente associada a chamado, tarefa ou demanda.
-
-### Chamado
-
-Solicitacao ou demanda recebida para investigacao, teste ou correcao.
-
-### Evidencia
-
-Prova do teste executado, como print, GIF, video, arquivo ou log.
-
-### Blueprint
-
-Representacao estruturada de um fluxo de teste. Pode ser manual/documental ou tecnico para automacao.
-
-### Selector
-
-Expressao usada pelo Cypress para localizar elemento na tela.
-
-### data-testid
-
-Atributo criado para identificar elemento de forma estavel em testes.
-
-### Suite
-
-Conjunto de testes automatizados.
-
-### Spec
-
-Arquivo de teste Cypress, normalmente com extensao `.cy.js` ou `.cy.ts`.
-
-### Runner
-
-Mecanismo que executa uma suite de testes.
-
-### Regressao
-
-Teste repetido para garantir que algo que funcionava continua funcionando.
-
-### Bug
-
-Falha ou divergencia entre comportamento esperado e comportamento obtido.
-
-### Ambiente
-
-Local de execucao do sistema, como local, QA, HML ou producao.
-
-### Projeto
-
-Unidade organizacional do QA Orbit usada para agrupar locais de teste, modulos, analises, bugs e automacoes.
-
-### Workspace
-
-Pasta local ou repositorio onde ficam suites Cypress e arquivos relacionados.
-
+Workspace: pasta local ou repositorio com suites e dependencias.
