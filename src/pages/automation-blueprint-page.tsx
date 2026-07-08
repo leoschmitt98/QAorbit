@@ -637,7 +637,7 @@ export function AutomationBlueprintPage() {
         />
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.18fr)_minmax(420px,0.82fr)] 2xl:grid-cols-[minmax(0,1.25fr)_minmax(460px,0.75fr)]">
+      <div className="space-y-6">
         <Card className="space-y-6">
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Nome do fluxo">

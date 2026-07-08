@@ -17,7 +17,11 @@ export function SectionHeader({ eyebrow, title, description, action }: SectionHe
           <p className="max-w-3xl text-sm text-muted">{description}</p>
         </div>
       </div>
-      {action}
+      {action ? (
+        <div className="flex w-full flex-wrap gap-2 [&>*]:max-w-full [&>*]:flex-1 [&>a>button]:w-full sm:[&>*]:flex-none lg:w-auto lg:justify-end">
+          {action}
+        </div>
+      ) : null}
     </div>
   )
 }

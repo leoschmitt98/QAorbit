@@ -399,7 +399,7 @@ export function ScenarioEvidenceCapture({ ticketId, scenario, onChange }: Scenar
       </div>
 
       {frames.length > 0 ? (
-        <div className="grid gap-4 xl:grid-cols-[0.8fr,1.2fr]">
+        <div className="space-y-4">
           <div className="space-y-3">
             {frames.map((frame, index) => (
               <div

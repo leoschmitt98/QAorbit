@@ -166,7 +166,7 @@ export function TestPlanDetailPage() {
         description="Rascunho gerado a partir do fluxo do QA Orbit. Edite os dados basicos, monte os passos no estilo do Azure ou Gherkin e finalize quando o plano estiver pronto."
       />
 
-      <div className="grid gap-6 xl:grid-cols-[0.9fr,1.1fr]">
+      <div className="space-y-6">
         <Card className="space-y-4">
           <div className="flex items-start justify-between gap-4">
             <div>

@@ -57,7 +57,7 @@ export function CentralAgentsPage() {
         description="Use esta central para decidir como atacar o caso atual: diagnostico de fluxo no repositorio, teste plan em Gherkin ou avaliacao de automacao Cypress."
       />
 
-      <section className="grid gap-6 xl:grid-cols-[1.05fr,0.95fr]">
+      <section className="space-y-6">
         <Card className="space-y-5">
           <div>
             <p className="text-sm text-muted">Contexto ativo</p>

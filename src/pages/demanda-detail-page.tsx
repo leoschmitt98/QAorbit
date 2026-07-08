@@ -382,7 +382,7 @@ export function DemandaDetailPage() {
           <h2 className="font-display text-2xl font-bold text-foreground">Adicionar frente de validacao</h2>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-[1fr,1fr,220px,220px,180px,140px] xl:items-end">
+        <div className="grid gap-4 md:grid-cols-2">
           <Field label="Titulo">
             <Input value={newTaskTitle} onChange={(event) => setNewTaskTitle(event.target.value)} placeholder="Ex.: Agendamento" />
           </Field>
@@ -585,7 +585,7 @@ function TaskTreeCard({
     >
       {expanded ? (
         <Card className="space-y-5 border-border/80 bg-black/10">
-          <div className="grid gap-4 xl:grid-cols-[1.2fr,1.2fr,220px,220px,180px,140px] xl:items-end">
+          <div className="grid gap-4 md:grid-cols-2">
             <Field label="Titulo">
               <Input value={titulo} onChange={(event) => setTitulo(event.target.value)} />
             </Field>

@@ -41,7 +41,7 @@ export function FunctionalBasePage() {
         description="Consulte o acervo funcional por projeto e modulo para reutilizar contexto no chamado, no prompt e na analise tecnica."
       />
 
-      <Card className="grid gap-4 xl:grid-cols-[1fr,1fr]">
+      <Card className="space-y-4">
         <Input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
@@ -67,11 +67,11 @@ export function FunctionalBasePage() {
         </div>
       </Card>
 
-      <section className="grid gap-5 xl:grid-cols-2">
+      <section className="space-y-5">
         {filteredDocuments.length > 0 ? (
           filteredDocuments.map((item) => (
             <Link key={item.id} to={`/functional-base/${item.id}`}>
-              <Card className="h-full space-y-4 transition hover:border-accent/30">
+              <Card className="space-y-4 transition hover:border-accent/30">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-2">
                     <span className="inline-flex rounded-full border border-accent/20 bg-accent/8 px-3 py-1 text-xs font-semibold text-foreground">

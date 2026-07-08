@@ -214,7 +214,7 @@ export function DashboardPage() {
         </Link>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.4fr,0.9fr]">
+      <section className="space-y-6">
         <Card className="space-y-5">
           <div className="flex items-center justify-between">
             <div>
@@ -294,7 +294,7 @@ export function DashboardPage() {
         </Card>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.1fr,0.9fr]">
+      <section className="space-y-6">
         <Card className="space-y-5">
           <div className="flex items-center justify-between">
             <div>
@@ -376,7 +376,7 @@ export function DashboardPage() {
         </Card>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1fr,1fr]">
+      <section className="space-y-6">
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
             <div>

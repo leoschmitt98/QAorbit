@@ -697,6 +697,125 @@ Opcionalmente, crie um arquivo `qa-orbit.suites.json` na raiz do workspace:
 
 Sem esse arquivo, o QA Orbit procura automaticamente arquivos `.cy.*` ou `.spec.*` em `cypress/e2e`.
 
+## Database Explorer
+
+O Database Explorer cataloga metadados de um banco para apoiar QA em investigacao de dados. Ele importa estrutura, tabelas, colunas, PKs, FKs e relacionamentos, permite busca por palavra-chave, mostra detalhes de tabelas, gera SELECTs basicos e responde perguntas simples por regras internas.
+
+Nesta versao nao ha uso de IA, OpenAI, GPT, Claude, Gemini ou API externa. O modulo usa apenas o schema importado, busca textual e heuristicas locais. Ele tambem nao executa SQL no banco do cliente: as consultas geradas sao apenas texto para revisao.
+
+Acesse pelo menu `Database Explorer`. Para importar, cole um JSON no formato:
+
+```json
+{
+  "name": "Banco Portal Educacao",
+  "databaseType": "sqlserver",
+  "tables": [
+    {
+      "name": "Aluno",
+      "schema": "dbo",
+      "columns": [
+        { "name": "CodigoAluno", "type": "int", "nullable": false, "primaryKey": true },
+        { "name": "Nome", "type": "varchar", "nullable": true }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "fromTable": "Matricula",
+      "fromColumn": "CodigoAluno",
+      "toTable": "Aluno",
+      "toColumn": "CodigoAluno",
+      "constraintName": "FK_Matricula_Aluno"
+    }
+  ]
+}
+```
+
+Limites da primeira versao:
+
+- importacao por JSON colado no textarea;
+- parser `.sql` ainda nao implementado;
+- mapa visual de relacionamentos ainda nao implementado;
+- perguntas simples sao respostas por regras, sem inteligencia artificial;
+- o query builder gera apenas `SELECT`, com `TOP` para SQL Server e `LIMIT` preparado para outros bancos.
+
+Proximos passos previstos: upload de arquivo, parser SQL, grafo visual de relacionamentos, leitura controlada de `INFORMATION_SCHEMA` e integracao opcional com agente de IA no futuro.
+
+### Relatorio de validacao - 2026-05-29
+
+Validacao executada localmente contra o backend Express em `http://localhost:3001`, usando autenticacao do proprio QA Orbit e banco SQL Server configurado no ambiente.
+
+Testes executados:
+
+- Schema base: confirmadas as tabelas `database_schemas`, `database_tables`, `database_columns`, `database_relationships` e `database_imports`.
+- Rotas REST: validadas `GET /example`, `GET /schemas`, `POST /schemas`, `GET /schemas/:id`, `DELETE /schemas/:id`, `POST /schemas/import`, `GET /schemas/:id/search`, `GET /tables/:tableId`, `GET /schemas/:id/relationships`, `POST /query-builder/select` e `POST /schemas/:id/ask`.
+- Importacao fake: schema `Banco Portal Educacao` importado com 8 tabelas, 25 colunas e 5 relacionamentos.
+- Busca: pesquisa por `aluno` retornou tabela relacionada e colunas relacionadas.
+- Detalhe de tabela: tabela `Aluno` retornou 4 colunas, incluindo PK e campo de situacao.
+- Relacionamentos: retornados 5 relacionamentos diretos, incluindo `Matricula.CodigoAluno -> Aluno.CodigoAluno`.
+- Query builder: gerou `SELECT TOP 100 [CodigoAluno], [Nome] FROM [dbo].[Aluno] WHERE [Situacao] = 'Ativo';`.
+- Pergunta por regras: `onde pode estar salvo o status do aluno?` retornou `rule_based_answer`, confianca `medium`, matches de colunas e SQL sugerido.
+- Build: `npm run build` executado com sucesso.
+
+Limitacoes atuais:
+
+- A importacao aceita JSON colado, ainda sem upload de arquivo.
+- Nao ha parser de `.sql` nesta etapa.
+- A busca e as perguntas usam heuristicas simples, sem IA.
+- O modulo nao executa SQL no banco do cliente; apenas gera texto para revisao.
+- O mapa visual de relacionamentos ainda nao foi implementado.
+
+## SQL Quality Analyzer
+
+O SQL Quality Analyzer fica em `Dados e Banco > SQL Quality Analyzer` e usa regras locais para avaliar consultas capturadas no SQL Profiler, Extended Events ou informadas manualmente.
+
+O MVP permite:
+
+- identificar `SELECT`, `UPDATE`, `INSERT` e `DELETE`;
+- registrar Duration, CPU, Reads e Writes;
+- classificar consultas como baixo risco, atencao ou criticas;
+- cruzar campos com o schema importado no Database Explorer;
+- alertar sobre numeros entre aspas, textos sem aspas, datas ambiguas, BIT textual, `LIKE` em tipo nao textual e writes em consultas de leitura;
+- persistir capturas por projeto e ambiente;
+- comparar uma captura Master com Hotfix ou HML;
+- gerar uma evidencia tecnica em tela e imprimir ou salvar como PDF.
+
+A aba `Captura SQL` oferece tres fluxos:
+
+- **Importacao Manual:** direciona para o formulario atual de SQL e metricas.
+- **Captura Assistida:** gera scripts de Extended Events para criar, consultar e parar uma sessao no SSMS.
+- **Runner Local:** registra uma janela temporal com `CaptureId`, usuario, database e ambiente; depois permite colar o resultado autorizado e relaciona-lo a uma analise.
+
+O modulo nao executa as consultas analisadas e nao usa IA externa. A comparacao considera primeiro o SQL normalizado e, como fallback, o tipo da consulta e o objeto principal.
+O navegador nao captura SQL do backend. Os scripts assistidos precisam ser revisados e executados manualmente no SQL Server por uma pessoa autorizada. O Runner Local desta versao nao consulta DMV ou Extended Events automaticamente.
+
+## QA Orbit Labs
+
+O QA Orbit Labs e a area pratica para explorar e validar as funcionalidades da plataforma usando sistemas web publicos. Nao e uma plataforma de cursos, aulas ou certificacoes.
+
+Rotas disponiveis:
+
+```text
+/labs
+/labs/laboratorios
+/labs/ambientes
+/labs/ferramentas
+/labs/progresso
+```
+
+O modulo inclui:
+
+- dashboard com labs em andamento, ferramentas mais utilizadas, ambientes recomendados e ultima atividade;
+- laboratorios com objetivo, ferramentas, ambiente, desafio e resultado esperado;
+- catalogo de ferramentas com descricao, casos de uso, labs e ambientes relacionados;
+- ambientes publicos OWASP Juice Shop, OrangeHRM Demo, ParaBank, Automation Exercise e The Internet;
+- acompanhamento de progresso por laboratorio e pontuacao de exploracao;
+- Assistente de Laboratorio acionado por `handleAskLabAssistant(context)`.
+
+O Assistente de Laboratorio orienta exclusivamente sobre o uso das ferramentas do QA Orbit, escolha de labs, ambientes e conclusao dos desafios. Ao ser acionado, o contexto atual e salvo em `sessionStorage` antes da abertura do assistente existente.
+
+O frontend nao executa acoes nos ambientes publicos, nao chama IA automaticamente e nao depende de APIs externas para carregar o catalogo do Labs. As antigas rotas `/academy/*` redirecionam para as paginas equivalentes em `/labs/*`.
+
 ## Problemas Comuns
 
 ### SSMS conecta, mas o backend nao conecta

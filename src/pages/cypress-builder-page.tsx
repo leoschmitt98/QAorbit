@@ -550,7 +550,7 @@ export function CypressBuilderPage() {
         totalStepsLabel={runResult ? 'Passo 4 de 4' : workspaceStructure ? 'Passo 3 de 4' : preview ? 'Passo 2 de 4' : 'Passo 1 de 4'}
       />
 
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr),minmax(360px,1.05fr)]">
+      <section className="space-y-6">
         <div className="min-w-0 space-y-6">
           <Card className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">

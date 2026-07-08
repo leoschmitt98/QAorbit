@@ -243,7 +243,7 @@ export function TicketContextForm({
         title="Documentos"
         description="Reuna a base documental e os anexos recebidos para alimentar as proximas etapas."
       >
-        <div className="grid gap-6 xl:grid-cols-[0.95fr,1.05fr]">
+        <div className="space-y-6">
           <FileUploadField
             label="Documento base (ex: PSR)"
             value={value.documentoBaseName}

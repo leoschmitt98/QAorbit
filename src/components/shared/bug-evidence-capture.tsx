@@ -109,6 +109,7 @@ function FrameImage({
 }
 
 export function BugEvidenceCapture({ ticketId, bugId, value, onChange }: BugEvidenceCaptureProps) {
+  const effectiveTicketId = ticketId.trim() || 'bugs-avulsos'
   const [selectedFrameId, setSelectedFrameId] = useState<string>(value.frames[0]?.id ?? '')
   const [activeTool, setActiveTool] = useState<FrameAnnotationType>('circle')
   const [isPlaying, setIsPlaying] = useState(false)
@@ -263,8 +264,8 @@ export function BugEvidenceCapture({ ticketId, bugId, value, onChange }: BugEvid
   async function extractCurrentFrame() {
     if (!currentPlayerFrame) return
 
-    if (!ticketId.trim() || !bugId.trim()) {
-      setPlayerMessage('Defina o ticket e o ID do bug antes de capturar quadros para a evidência do bug.')
+    if (!bugId.trim()) {
+      setPlayerMessage('Defina o ID do bug antes de capturar quadros para a evidencia do bug.')
       return
     }
 
@@ -272,7 +273,7 @@ export function BugEvidenceCapture({ ticketId, bugId, value, onChange }: BugEvid
     try {
       const timestampLabel = formatTimestamp(currentPlayerFrame.timestampMs)
       const storedFrame = await saveBugFrame({
-        ticketId,
+        ticketId: effectiveTicketId,
         bugId,
         imageDataUrl: currentPlayerFrame.dataUrl,
         timestampLabel,
@@ -308,12 +309,87 @@ export function BugEvidenceCapture({ ticketId, bugId, value, onChange }: BugEvid
     }
   }
 
+  async function fileToPngDataUrl(file: File) {
+    const imageUrl = URL.createObjectURL(file)
+    try {
+      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const nextImage = new Image()
+        nextImage.onload = () => resolve(nextImage)
+        nextImage.onerror = () => reject(new Error('Nao foi possivel ler este print.'))
+        nextImage.src = imageUrl
+      })
+      const canvas = document.createElement('canvas')
+      canvas.width = image.naturalWidth || image.width
+      canvas.height = image.naturalHeight || image.height
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('Nao foi possivel preparar o print para salvar.')
+      ctx.drawImage(image, 0, 0)
+      return canvas.toDataURL('image/png')
+    } finally {
+      URL.revokeObjectURL(imageUrl)
+    }
+  }
+
+  async function handlePrintUpload(files?: FileList | null) {
+    const selectedFiles = Array.from(files ?? [])
+    if (selectedFiles.length === 0) return
+
+    if (!bugId.trim()) {
+      setPlayerMessage('Defina o ID do bug antes de adicionar prints ao bug.')
+      return
+    }
+
+    setIsPersistingFrame(true)
+    try {
+      const uploadedFrames: RetestFrame[] = []
+      for (const file of selectedFiles) {
+        const imageDataUrl = await fileToPngDataUrl(file)
+        const timestampLabel = 'print'
+        const storedFrame = await saveBugFrame({
+          ticketId: effectiveTicketId,
+          bugId,
+          imageDataUrl,
+          timestampLabel,
+          description: file.name,
+        })
+
+        uploadedFrames.push({
+          id: storedFrame.id,
+          name: `Print ${value.frames.length + uploadedFrames.length + 1}`,
+          imageUrl: imageDataUrl,
+          downloadUrl: storedFrame.downloadUrl,
+          fileName: storedFrame.fileName,
+          persistedAt: storedFrame.persistedAt,
+          timestampLabel,
+          description: file.name,
+          annotations: [],
+          editHistory: [
+            'Print anexado diretamente no workspace de bug',
+            `Arquivo original: ${file.name}`,
+            `Persistido em disco como ${storedFrame.fileName}`,
+          ],
+        })
+      }
+
+      onChange({
+        ...value,
+        frames: [...value.frames, ...uploadedFrames],
+      })
+      setSelectedFrameId(uploadedFrames[0]?.id ?? selectedFrameId)
+      setPlayerMessage(`${uploadedFrames.length} print(s) adicionados ao bug ${bugId}.`)
+    } catch (error) {
+      setPlayerMessage(error instanceof Error ? error.message : 'Nao foi possivel adicionar os prints ao bug.')
+    } finally {
+      setIsPersistingFrame(false)
+    }
+  }
+
   async function deleteCapturedFrame(frameId: string) {
     const frameToDelete = value.frames.find((frame) => frame.id === frameId)
     if (!frameToDelete?.fileName) return
 
     try {
-      await deleteBugFrame(ticketId, bugId, frameToDelete.fileName)
+      await deleteBugFrame(effectiveTicketId, bugId, frameToDelete.fileName)
       const nextFrames = value.frames.filter((frame) => frame.id !== frameId)
       onChange({ ...value, frames: nextFrames })
       if (selectedFrameId === frameId) {
@@ -335,7 +411,7 @@ export function BugEvidenceCapture({ ticketId, bugId, value, onChange }: BugEvid
   async function persistFrameMetadata(frame: RetestFrame, description: string) {
     if (!frame.fileName) return
     try {
-      await updateBugFrameMetadata(ticketId, bugId, frame.fileName, {
+      await updateBugFrameMetadata(effectiveTicketId, bugId, frame.fileName, {
         description,
         timestampLabel: frame.timestampLabel,
       })
@@ -521,9 +597,28 @@ export function BugEvidenceCapture({ ticketId, bugId, value, onChange }: BugEvid
           </div>
         </label>
 
+        <label className="block rounded-3xl border border-dashed border-border bg-white/[0.03] p-5">
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            className="hidden"
+            onChange={(event) => void handlePrintUpload(event.target.files)}
+          />
+          <div className="flex cursor-pointer items-center gap-3 text-foreground">
+            <div className="rounded-2xl border border-border bg-black/20 p-3">
+              <Upload className="h-5 w-5 text-accent" />
+            </div>
+            <div>
+              <p className="font-semibold">Adicionar prints direto</p>
+              <p className="text-sm text-muted">Anexe PNG, JPG ou WebP sem depender do GIF. Cada imagem entra como quadro do bug.</p>
+            </div>
+          </div>
+        </label>
+
         {renderPlayerViewer('default')}
 
-        <section className="grid gap-6 xl:grid-cols-[0.9fr,1.1fr]">
+        <section className="space-y-6">
           <div className="space-y-4 rounded-3xl border border-border bg-black/10 p-5">
             <div className="space-y-2">
               <p className="text-sm text-muted">Galeria do bug</p>

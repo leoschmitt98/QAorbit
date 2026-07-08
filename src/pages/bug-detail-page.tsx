@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { SectionHeader } from '@/components/ui/section-header'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { downloadBugDocx, saveBug, useBugQuery } from '@/services/bug-api'
+import { useCatalogModulesQuery, useCatalogProjectsQuery } from '@/services/catalog-api'
 import { listSavedFlows, loadFlowProgress } from '@/services/flow-progress-api'
 import { useWorkspaceScope } from '@/hooks/use-workspace-scope'
 import type {
@@ -39,8 +40,11 @@ export function BugDetailPage() {
     queryFn: () => listSavedFlows(visibility),
   })
   const bugQuery = useBugQuery(bugId)
+  const projectsQuery = useCatalogProjectsQuery()
 
   const [selectedTicketId, setSelectedTicketId] = useState(selectedTicketFromQuery)
+  const [selectedProjectIdForBug, setSelectedProjectIdForBug] = useState('')
+  const [selectedModuleIdForBug, setSelectedModuleIdForBug] = useState('')
   const [workflow, setWorkflow] = useState<QaFlowDraftPayload | null>(null)
   const [currentBugId, setCurrentBugId] = useState(bugId || '')
   const [title, setTitle] = useState('')
@@ -51,15 +55,18 @@ export function BugDetailPage() {
   const [status, setStatus] = useState<BugStatus>('Novo')
   const [steps, setSteps] = useState<BugReproductionStep[]>([{ id: `bug-step-${Date.now()}`, order: 1, description: '', observedResult: '' }])
   const [evidence, setEvidence] = useState<BugEvidenceDraft>(emptyBugEvidence)
-  const [message, setMessage] = useState('Selecione um chamado salvo para herdar o contexto do bug.')
+  const [message, setMessage] = useState('Crie um bug avulso ou selecione um chamado salvo para herdar contexto automaticamente.')
   const [isSaving, setIsSaving] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
+  const modulesQuery = useCatalogModulesQuery(selectedProjectIdForBug)
 
   useEffect(() => {
     if (!isCreateMode && bugQuery.data) {
       const { bug, workflow: bugWorkflow } = bugQuery.data
       setCurrentBugId(bug.id)
       setSelectedTicketId(bug.ticketId)
+      setSelectedProjectIdForBug(bug.ticketSnapshot?.projectId || '')
+      setSelectedModuleIdForBug(bug.ticketSnapshot?.moduleId || '')
       setWorkflow(bugWorkflow)
       setTitle(bug.title)
       setExpectedBehavior(bug.expectedBehavior)
@@ -73,17 +80,28 @@ export function BugDetailPage() {
           ? bug.reproductionSteps
           : [{ id: `bug-step-${Date.now()}`, order: 1, description: '', observedResult: '' }],
       )
-      setMessage(`Bug ${bug.id} carregado com o contexto herdado do chamado ${bug.ticketId}.`)
+      setMessage(
+        bug.ticketId
+          ? `Bug ${bug.id} carregado com o contexto herdado do chamado ${bug.ticketId}.`
+          : `Bug ${bug.id} carregado como registro avulso, sem chamado vinculado.`,
+      )
     }
   }, [bugQuery.data, isCreateMode])
 
   useEffect(() => {
-    if (!isCreateMode || !selectedTicketId) return
+    if (!isCreateMode) return
+    if (!selectedTicketId) {
+      setWorkflow(null)
+      setMessage('Bug avulso selecionado. Preencha os dados principais, reproducao e evidencias sem depender de chamado.')
+      return
+    }
 
     void (async () => {
       try {
         const draft = await loadFlowProgress(selectedTicketId)
         setWorkflow(draft)
+        setSelectedProjectIdForBug(draft.ticket.projectId || '')
+        setSelectedModuleIdForBug(draft.ticket.moduleId || '')
         setMessage(`Contexto do chamado ${selectedTicketId} carregado. Agora voce pode registrar o bug e a reproducao.`)
       } catch (error) {
         setWorkflow(null)
@@ -92,7 +110,15 @@ export function BugDetailPage() {
     })()
   }, [isCreateMode, selectedTicketId])
 
+  useEffect(() => {
+    if (!modulesQuery.isSuccess || !selectedModuleIdForBug) return
+    const moduleExists = (modulesQuery.data ?? []).some((module) => module.id === selectedModuleIdForBug)
+    if (!moduleExists) setSelectedModuleIdForBug('')
+  }, [modulesQuery.data, modulesQuery.isSuccess, selectedModuleIdForBug])
+
   const savedFlows = (savedFlowsQuery.data ?? []) as Array<{ ticketId: string; title: string }>
+  const catalogProjects = projectsQuery.data ?? []
+  const catalogModules = modulesQuery.data ?? []
   const inheritedContext = useMemo(() => {
     if (!workflow) return []
     return [
@@ -137,11 +163,7 @@ export function BugDetailPage() {
     )
   }
 
-  async function persistBug() {
-    if (!selectedTicketId) {
-      throw new Error('Selecione um chamado salvo antes de cadastrar o bug.')
-    }
-
+  async function persistBug(statusOverride?: BugStatus) {
     if (!currentBugId.trim()) {
       throw new Error('Informe o ID do bug antes de salvar.')
     }
@@ -154,17 +176,21 @@ export function BugDetailPage() {
       throw new Error('Cadastre pelo menos um passo de reproducao para salvar o bug.')
     }
 
+    const finalStatus = statusOverride || status
     const response = await saveBug(currentBugId, {
       ticketId: selectedTicketId,
+      projectId: selectedProjectIdForBug,
+      moduleId: selectedModuleIdForBug,
       title,
       expectedBehavior,
       obtainedBehavior,
       severity,
       priority,
-      status,
+      status: finalStatus,
       reproductionSteps: normalizedSteps,
       evidence,
     })
+    setStatus(response.bug.status)
     setSteps(response.bug.reproductionSteps)
     setEvidence(response.bug.evidence)
     return response.bug
@@ -174,7 +200,11 @@ export function BugDetailPage() {
     setIsSaving(true)
     try {
       const bug = await persistBug()
-      setMessage(`Bug ${bug.id} salvo com sucesso e vinculado ao chamado ${bug.ticketId}.`)
+      setMessage(
+        bug.ticketId
+          ? `Bug ${bug.id} salvo com sucesso e vinculado ao chamado ${bug.ticketId}.`
+          : `Bug ${bug.id} salvo com sucesso como bug avulso.`,
+      )
       if (isCreateMode) {
         navigate(`/bugs/${encodeURIComponent(bug.id)}`, { replace: true })
       }
@@ -198,6 +228,21 @@ export function BugDetailPage() {
       setMessage(error instanceof Error ? error.message : 'Nao foi possivel gerar o Word do bug.')
     } finally {
       setIsExporting(false)
+    }
+  }
+
+  async function handleFinalize() {
+    setIsSaving(true)
+    try {
+      const bug = await persistBug('Concluido')
+      setMessage(`Bug ${bug.id} finalizado com sucesso.`)
+      if (isCreateMode) {
+        navigate(`/bugs/${encodeURIComponent(bug.id)}`, { replace: true })
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Nao foi possivel finalizar o bug.')
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -239,12 +284,15 @@ export function BugDetailPage() {
     <div className="space-y-6">
       <SectionHeader
         eyebrow="Relato de bug"
-        title={isCreateMode ? 'Novo bug vinculado a chamado' : `${currentBugId} · Workspace do bug`}
-        description="Herde o contexto do chamado, descreva o comportamento do bug e cadastre o passo a passo para reproducao do problema."
+        title={isCreateMode ? 'Novo bug' : `${currentBugId} · Workspace do bug`}
+        description="Registre um bug avulso ou vincule a um chamado salvo para herdar contexto automaticamente."
         action={
           <div className="flex flex-wrap gap-3">
             <GlowButton onClick={() => void handleSave()} disabled={isSaving}>
               {isSaving ? 'Salvando...' : 'Salvar bug'}
+            </GlowButton>
+            <GlowButton onClick={() => void handleFinalize()} disabled={isSaving || status === 'Concluido'}>
+              Finalizar bug
             </GlowButton>
             <GlowButton
               onClick={() =>
@@ -268,11 +316,11 @@ export function BugDetailPage() {
         {message}
       </Card>
 
-      <section className="grid gap-6 xl:grid-cols-[0.95fr,1.05fr]">
+      <section className="space-y-6">
         <Card className="space-y-5">
           <div>
-            <p className="text-sm text-muted">Vinculo com chamado</p>
-            <h3 className="font-display text-xl font-bold text-foreground">Contexto herdado</h3>
+            <p className="text-sm text-muted">Vinculo opcional</p>
+            <h3 className="font-display text-xl font-bold text-foreground">Contexto do bug</h3>
           </div>
 
           {isCreateMode ? (
@@ -283,7 +331,7 @@ export function BugDetailPage() {
                 onChange={(event) => setSelectedTicketId(event.target.value)}
                 className="h-12 w-full rounded-2xl border border-border bg-black/20 px-4 text-sm text-foreground outline-none focus:border-accent/40"
               >
-                <option value="">Selecione um chamado salvo</option>
+                <option value="">Bug avulso, sem chamado</option>
                 {savedFlows.map((flow) => (
                   <option key={flow.ticketId} value={flow.ticketId}>
                     {flow.ticketId} · {flow.title}
@@ -292,6 +340,45 @@ export function BugDetailPage() {
               </select>
             </label>
           ) : null}
+
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Field label="Projeto">
+              <select
+                value={selectedProjectIdForBug}
+                onChange={(event) => {
+                  setSelectedProjectIdForBug(event.target.value)
+                  setSelectedModuleIdForBug('')
+                }}
+                className="h-12 w-full rounded-2xl border border-border bg-black/20 px-4 text-sm text-foreground outline-none focus:border-accent/40"
+              >
+                <option value="">Sem projeto</option>
+                {catalogProjects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.nome}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Modulo">
+              <select
+                value={selectedModuleIdForBug}
+                onChange={(event) => setSelectedModuleIdForBug(event.target.value)}
+                disabled={!selectedProjectIdForBug || modulesQuery.isLoading}
+                className="h-12 w-full rounded-2xl border border-border bg-black/20 px-4 text-sm text-foreground outline-none focus:border-accent/40 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <option value="">{selectedProjectIdForBug ? 'Sem modulo' : 'Escolha um projeto'}</option>
+                {catalogModules.map((module) => (
+                  <option key={module.id} value={module.id}>
+                    {module.nome}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+
+          <p className="text-sm text-muted">
+            Para bug avulso, escolha apenas projeto e modulo aqui. Isso tambem entra no Word e nos filtros da listagem.
+          </p>
 
           <div className="grid gap-3">
             {inheritedContext.length > 0 ? (
@@ -303,7 +390,7 @@ export function BugDetailPage() {
               ))
             ) : (
               <div className="rounded-2xl border border-border bg-black/20 px-4 py-3 text-sm text-muted">
-                Selecione um chamado salvo para puxar automaticamente o contexto do bug.
+                Este bug sera tratado como avulso. Para herdar ambiente, modulo, changelog e analise inicial, selecione um chamado salvo acima.
               </div>
             )}
           </div>
@@ -392,7 +479,7 @@ export function BugDetailPage() {
         </Card>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.05fr,0.95fr]">
+      <section className="space-y-6">
         <Card className="space-y-5">
           <div className="flex items-center justify-between gap-4">
             <div>

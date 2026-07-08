@@ -75,7 +75,7 @@ export function SettingsPage() {
         title="Governanca da plataforma"
         description="Espaco reservado para perfis, integracoes, templates de bug, automacoes e padroes de nomenclatura."
       />
-      <section className="grid gap-6 xl:grid-cols-2">
+      <section className="space-y-6">
         <Card className="space-y-3">
           <p className="font-semibold text-white">Padrao de evidencias</p>
           <p className="text-sm text-slate-400">Naming convention, tipagem de anexos e politica de retencao ja mapeadas para futura configuracao.</p>
@@ -87,7 +87,7 @@ export function SettingsPage() {
       </section>
 
       {user?.canViewAll ? (
-        <section className="grid gap-6 xl:grid-cols-[0.95fr,1.05fr]">
+        <section className="space-y-6">
           <Card className="space-y-4">
             <div>
               <p className="text-sm text-muted">Administracao de acessos</p>

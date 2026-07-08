@@ -722,7 +722,7 @@ export function RetestExecutionForm({ ticketId, value, onChange }: RetestExecuti
           </div>
         </section>
 
-        <section className="grid gap-6 xl:grid-cols-[0.9fr,1.1fr]">
+        <section className="space-y-6">
         <div className="space-y-4 rounded-3xl border border-border bg-black/10 p-5">
           <div className="space-y-2">
             <p className="text-sm text-muted">Galeria de quadros capturados</p>

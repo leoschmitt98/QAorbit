@@ -36,6 +36,16 @@ input {
   font: inherit;
 }
 
+textarea,
+select {
+  font: inherit;
+}
+
+pre,
+table {
+  max-width: 100%;
+}
+
 #app {
   min-height: 100vh;
 }

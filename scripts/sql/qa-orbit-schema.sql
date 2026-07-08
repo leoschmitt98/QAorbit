@@ -375,7 +375,7 @@ IF OBJECT_ID('dbo.Bugs', 'U') IS NULL
 BEGIN
   CREATE TABLE dbo.Bugs (
     BugId NVARCHAR(120) NOT NULL PRIMARY KEY,
-    TicketId NVARCHAR(120) NOT NULL,
+    TicketId NVARCHAR(120) NULL,
     Titulo NVARCHAR(300) NOT NULL,
     ComportamentoEsperado NVARCHAR(MAX) NULL,
     ComportamentoObtido NVARCHAR(MAX) NULL,
@@ -911,6 +911,224 @@ BEGIN
   );
 
   CREATE INDEX IX_AutomationArtifacts_RunItemId ON dbo.AutomationArtifacts (RunItemId);
+END
+GO
+
+IF COL_LENGTH('dbo.Bugs', 'TicketId') IS NOT NULL
+BEGIN
+  ALTER TABLE dbo.Bugs ALTER COLUMN TicketId NVARCHAR(120) NULL;
+END
+GO
+
+IF OBJECT_ID('dbo.database_schemas', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.database_schemas (
+    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    Nome NVARCHAR(250) NOT NULL,
+    Descricao NVARCHAR(MAX) NULL,
+    ProjetoId INT NULL,
+    BancoTipo NVARCHAR(40) NOT NULL CONSTRAINT DF_database_schemas_BancoTipo DEFAULT ('generic'),
+    CriadoEm DATETIME2(0) NOT NULL CONSTRAINT DF_database_schemas_CriadoEm DEFAULT (SYSDATETIME()),
+    AtualizadoEm DATETIME2(0) NOT NULL CONSTRAINT DF_database_schemas_AtualizadoEm DEFAULT (SYSDATETIME()),
+    CONSTRAINT FK_database_schemas_Projetos FOREIGN KEY (ProjetoId) REFERENCES dbo.Projetos (Id)
+  );
+
+  CREATE INDEX IX_database_schemas_Nome ON dbo.database_schemas (Nome);
+  CREATE INDEX IX_database_schemas_ProjetoId ON dbo.database_schemas (ProjetoId);
+END
+GO
+
+IF OBJECT_ID('dbo.database_tables', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.database_tables (
+    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    SchemaId INT NOT NULL,
+    NomeTabela NVARCHAR(250) NOT NULL,
+    SchemaNome NVARCHAR(120) NULL,
+    Descricao NVARCHAR(MAX) NULL,
+    CriadoEm DATETIME2(0) NOT NULL CONSTRAINT DF_database_tables_CriadoEm DEFAULT (SYSDATETIME()),
+    CONSTRAINT FK_database_tables_Schema FOREIGN KEY (SchemaId) REFERENCES dbo.database_schemas (Id) ON DELETE CASCADE
+  );
+
+  CREATE UNIQUE INDEX UX_database_tables_Schema_Nome ON dbo.database_tables (SchemaId, SchemaNome, NomeTabela);
+  CREATE INDEX IX_database_tables_SchemaId ON dbo.database_tables (SchemaId);
+END
+GO
+
+IF OBJECT_ID('dbo.database_columns', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.database_columns (
+    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    TableId INT NOT NULL,
+    NomeColuna NVARCHAR(250) NOT NULL,
+    TipoDado NVARCHAR(120) NOT NULL,
+    Tamanho INT NULL,
+    PermiteNulo BIT NOT NULL CONSTRAINT DF_database_columns_PermiteNulo DEFAULT (1),
+    IsPrimaryKey BIT NOT NULL CONSTRAINT DF_database_columns_IsPrimaryKey DEFAULT (0),
+    IsForeignKey BIT NOT NULL CONSTRAINT DF_database_columns_IsForeignKey DEFAULT (0),
+    OrdinalPosition INT NULL,
+    CONSTRAINT FK_database_columns_Table FOREIGN KEY (TableId) REFERENCES dbo.database_tables (Id) ON DELETE CASCADE
+  );
+
+  CREATE UNIQUE INDEX UX_database_columns_Table_Nome ON dbo.database_columns (TableId, NomeColuna);
+  CREATE INDEX IX_database_columns_TableId ON dbo.database_columns (TableId);
+END
+GO
+
+IF OBJECT_ID('dbo.database_relationships', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.database_relationships (
+    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    SchemaId INT NOT NULL,
+    TabelaOrigemId INT NOT NULL,
+    ColunaOrigemId INT NOT NULL,
+    TabelaDestinoId INT NOT NULL,
+    ColunaDestinoId INT NOT NULL,
+    NomeConstraint NVARCHAR(250) NULL,
+    TipoRelacao NVARCHAR(80) NULL,
+    CONSTRAINT FK_database_relationships_Schema FOREIGN KEY (SchemaId) REFERENCES dbo.database_schemas (Id) ON DELETE CASCADE,
+    CONSTRAINT FK_database_relationships_TabelaOrigem FOREIGN KEY (TabelaOrigemId) REFERENCES dbo.database_tables (Id),
+    CONSTRAINT FK_database_relationships_ColunaOrigem FOREIGN KEY (ColunaOrigemId) REFERENCES dbo.database_columns (Id),
+    CONSTRAINT FK_database_relationships_TabelaDestino FOREIGN KEY (TabelaDestinoId) REFERENCES dbo.database_tables (Id),
+    CONSTRAINT FK_database_relationships_ColunaDestino FOREIGN KEY (ColunaDestinoId) REFERENCES dbo.database_columns (Id)
+  );
+
+  CREATE INDEX IX_database_relationships_SchemaId ON dbo.database_relationships (SchemaId);
+  CREATE INDEX IX_database_relationships_Origem ON dbo.database_relationships (TabelaOrigemId, ColunaOrigemId);
+  CREATE INDEX IX_database_relationships_Destino ON dbo.database_relationships (TabelaDestinoId, ColunaDestinoId);
+END
+GO
+
+IF OBJECT_ID('dbo.database_imports', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.database_imports (
+    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    SchemaId INT NOT NULL,
+    NomeArquivo NVARCHAR(260) NOT NULL,
+    TipoArquivo NVARCHAR(40) NOT NULL,
+    Status NVARCHAR(40) NOT NULL,
+    MensagemErro NVARCHAR(MAX) NULL,
+    CriadoEm DATETIME2(0) NOT NULL CONSTRAINT DF_database_imports_CriadoEm DEFAULT (SYSDATETIME()),
+    CONSTRAINT FK_database_imports_Schema FOREIGN KEY (SchemaId) REFERENCES dbo.database_schemas (Id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IX_database_imports_SchemaId ON dbo.database_imports (SchemaId, CriadoEm DESC);
+END
+GO
+
+IF OBJECT_ID('dbo.SqlQualityAnalyses', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.SqlQualityAnalyses (
+    Id NVARCHAR(120) NOT NULL PRIMARY KEY,
+    ProjetoId INT NOT NULL,
+    SchemaId INT NULL,
+    Nome NVARCHAR(250) NOT NULL,
+    Ambiente NVARCHAR(40) NOT NULL,
+    Origem NVARCHAR(80) NOT NULL,
+    ConsultaCapturada NVARCHAR(MAX) NOT NULL,
+    MetricasCapturadas NVARCHAR(MAX) NULL,
+    CriadoPorUsuarioId NVARCHAR(120) NULL,
+    CriadoEm DATETIME2(0) NOT NULL CONSTRAINT DF_SqlQualityAnalyses_CriadoEm DEFAULT (SYSDATETIME()),
+    AtualizadoEm DATETIME2(0) NOT NULL CONSTRAINT DF_SqlQualityAnalyses_AtualizadoEm DEFAULT (SYSDATETIME()),
+    CONSTRAINT FK_SqlQualityAnalyses_Projetos FOREIGN KEY (ProjetoId) REFERENCES dbo.Projetos (Id),
+    CONSTRAINT FK_SqlQualityAnalyses_Schema FOREIGN KEY (SchemaId) REFERENCES dbo.database_schemas (Id)
+  );
+
+  CREATE INDEX IX_SqlQualityAnalyses_ProjetoAmbiente ON dbo.SqlQualityAnalyses (ProjetoId, Ambiente, AtualizadoEm DESC);
+  CREATE INDEX IX_SqlQualityAnalyses_CriadoPorUsuarioId ON dbo.SqlQualityAnalyses (CriadoPorUsuarioId);
+END
+GO
+
+IF OBJECT_ID('dbo.SqlQualityQueries', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.SqlQualityQueries (
+    Id NVARCHAR(120) NOT NULL PRIMARY KEY,
+    AnalysisId NVARCHAR(120) NOT NULL,
+    Ordem INT NOT NULL,
+    RawSql NVARCHAR(MAX) NOT NULL,
+    NormalizedSql NVARCHAR(MAX) NOT NULL,
+    QueryType NVARCHAR(20) NOT NULL,
+    MainObjectName NVARCHAR(250) NULL,
+    DurationMs FLOAT NOT NULL CONSTRAINT DF_SqlQualityQueries_DurationMs DEFAULT (0),
+    CpuMs FLOAT NOT NULL CONSTRAINT DF_SqlQualityQueries_CpuMs DEFAULT (0),
+    Reads FLOAT NOT NULL CONSTRAINT DF_SqlQualityQueries_Reads DEFAULT (0),
+    Writes FLOAT NOT NULL CONSTRAINT DF_SqlQualityQueries_Writes DEFAULT (0),
+    RiskLevel NVARCHAR(20) NOT NULL,
+    CONSTRAINT FK_SqlQualityQueries_Analysis FOREIGN KEY (AnalysisId) REFERENCES dbo.SqlQualityAnalyses (Id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IX_SqlQualityQueries_AnalysisId ON dbo.SqlQualityQueries (AnalysisId, Ordem);
+  CREATE INDEX IX_SqlQualityQueries_RiskLevel ON dbo.SqlQualityQueries (RiskLevel);
+END
+GO
+
+IF OBJECT_ID('dbo.SqlQualityFindings', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.SqlQualityFindings (
+    Id NVARCHAR(120) NOT NULL PRIMARY KEY,
+    QueryId NVARCHAR(120) NOT NULL,
+    FindingType NVARCHAR(80) NOT NULL,
+    Severity NVARCHAR(20) NOT NULL,
+    FieldName NVARCHAR(250) NULL,
+    ExpectedType NVARCHAR(120) NULL,
+    DetectedValue NVARCHAR(500) NULL,
+    Message NVARCHAR(MAX) NOT NULL,
+    Suggestion NVARCHAR(MAX) NULL,
+    CONSTRAINT FK_SqlQualityFindings_Query FOREIGN KEY (QueryId) REFERENCES dbo.SqlQualityQueries (Id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IX_SqlQualityFindings_QueryId ON dbo.SqlQualityFindings (QueryId);
+  CREATE INDEX IX_SqlQualityFindings_Severity ON dbo.SqlQualityFindings (Severity);
+END
+GO
+
+IF OBJECT_ID('dbo.SqlQualityComparisons', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.SqlQualityComparisons (
+    Id NVARCHAR(120) NOT NULL PRIMARY KEY,
+    MasterAnalysisId NVARCHAR(120) NOT NULL,
+    HotfixAnalysisId NVARCHAR(120) NOT NULL,
+    MasterQueryId NVARCHAR(120) NOT NULL,
+    HotfixQueryId NVARCHAR(120) NOT NULL,
+    DurationDiffPercent FLOAT NOT NULL,
+    ReadsDiffPercent FLOAT NOT NULL,
+    CpuDiffPercent FLOAT NOT NULL,
+    Status NVARCHAR(20) NOT NULL,
+    CriadoEm DATETIME2(0) NOT NULL CONSTRAINT DF_SqlQualityComparisons_CriadoEm DEFAULT (SYSDATETIME()),
+    CONSTRAINT FK_SqlQualityComparisons_MasterAnalysis FOREIGN KEY (MasterAnalysisId) REFERENCES dbo.SqlQualityAnalyses (Id),
+    CONSTRAINT FK_SqlQualityComparisons_HotfixAnalysis FOREIGN KEY (HotfixAnalysisId) REFERENCES dbo.SqlQualityAnalyses (Id),
+    CONSTRAINT FK_SqlQualityComparisons_MasterQuery FOREIGN KEY (MasterQueryId) REFERENCES dbo.SqlQualityQueries (Id),
+    CONSTRAINT FK_SqlQualityComparisons_HotfixQuery FOREIGN KEY (HotfixQueryId) REFERENCES dbo.SqlQualityQueries (Id)
+  );
+
+  CREATE INDEX IX_SqlQualityComparisons_Analyses ON dbo.SqlQualityComparisons (MasterAnalysisId, HotfixAnalysisId);
+END
+GO
+
+IF OBJECT_ID('dbo.SqlQualityCaptureSessions', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.SqlQualityCaptureSessions (
+    Id NVARCHAR(120) NOT NULL PRIMARY KEY,
+    ProjetoId INT NULL,
+    Nome NVARCHAR(250) NOT NULL,
+    Ambiente NVARCHAR(40) NOT NULL,
+    DatabaseName NVARCHAR(128) NOT NULL,
+    MinimumDurationMs INT NOT NULL CONSTRAINT DF_SqlQualityCaptureSessions_MinimumDurationMs DEFAULT (0),
+    Status NVARCHAR(20) NOT NULL CONSTRAINT DF_SqlQualityCaptureSessions_Status DEFAULT ('recording'),
+    StartedAt DATETIME2(0) NOT NULL CONSTRAINT DF_SqlQualityCaptureSessions_StartedAt DEFAULT (SYSDATETIME()),
+    FinishedAt DATETIME2(0) NULL,
+    RawSql NVARCHAR(MAX) NULL,
+    RawMetrics NVARCHAR(MAX) NULL,
+    AnalysisId NVARCHAR(120) NULL,
+    CriadoPorUsuarioId NVARCHAR(120) NULL,
+    CriadoEm DATETIME2(0) NOT NULL CONSTRAINT DF_SqlQualityCaptureSessions_CriadoEm DEFAULT (SYSDATETIME()),
+    AtualizadoEm DATETIME2(0) NOT NULL CONSTRAINT DF_SqlQualityCaptureSessions_AtualizadoEm DEFAULT (SYSDATETIME()),
+    CONSTRAINT FK_SqlQualityCaptureSessions_Projetos FOREIGN KEY (ProjetoId) REFERENCES dbo.Projetos (Id),
+    CONSTRAINT FK_SqlQualityCaptureSessions_Analysis FOREIGN KEY (AnalysisId) REFERENCES dbo.SqlQualityAnalyses (Id) ON DELETE SET NULL
+  );
+
+  CREATE INDEX IX_SqlQualityCaptureSessions_Status ON dbo.SqlQualityCaptureSessions (Status, StartedAt DESC);
+  CREATE INDEX IX_SqlQualityCaptureSessions_CriadoPorUsuarioId ON dbo.SqlQualityCaptureSessions (CriadoPorUsuarioId);
 END
 GO
 

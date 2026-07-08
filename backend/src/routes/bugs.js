@@ -18,9 +18,12 @@ import { canAccessOwnedRecord, resolveWorkspaceScope } from '../lib/auth.js'
 
 const router = Router()
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const standaloneBugTicketId = 'bugs-avulsos'
+
+let bugSchemaReadyPromise
 
 function bugPaths(ticketId, bugId) {
-  const safeTicketId = sanitizeSegment(ticketId)
+  const safeTicketId = sanitizeSegment(ticketId || standaloneBugTicketId)
   const safeBugId = sanitizeSegment(bugId)
   const baseDirectory = path.join(storageRoot, 'chamados', safeTicketId, 'bugs')
 
@@ -30,6 +33,108 @@ function bugPaths(ticketId, bugId) {
     baseDirectory,
     bugPath: path.join(baseDirectory, `${safeBugId}.json`),
     docxPath: path.join(baseDirectory, `${safeBugId}.docx`),
+  }
+}
+
+async function ensureBugsSchema() {
+  if (!bugSchemaReadyPromise) {
+    bugSchemaReadyPromise = (async () => {
+      const pool = await getPool()
+      if (!pool) return
+
+      await createRequest(pool).query(`
+        IF COL_LENGTH('dbo.Bugs', 'TicketId') IS NOT NULL
+        BEGIN
+          ALTER TABLE dbo.Bugs ALTER COLUMN TicketId NVARCHAR(120) NULL;
+        END
+
+        IF COL_LENGTH('dbo.Bugs', 'ProjetoId') IS NULL
+        BEGIN
+          ALTER TABLE dbo.Bugs ADD ProjetoId INT NULL;
+        END
+
+        IF COL_LENGTH('dbo.Bugs', 'ModuloId') IS NULL
+        BEGIN
+          ALTER TABLE dbo.Bugs ADD ModuloId INT NULL;
+        END
+
+        IF COL_LENGTH('dbo.Bugs', 'DataCriacao') IS NULL
+        BEGIN
+          ALTER TABLE dbo.Bugs
+          ADD DataCriacao DATETIME2(0) NOT NULL
+            CONSTRAINT DF_Bugs_DataCriacao DEFAULT (SYSDATETIME()) WITH VALUES;
+        END
+
+        IF COL_LENGTH('dbo.Bugs', 'DataAtualizacao') IS NULL
+        BEGIN
+          ALTER TABLE dbo.Bugs
+          ADD DataAtualizacao DATETIME2(0) NOT NULL
+            CONSTRAINT DF_Bugs_DataAtualizacao DEFAULT (SYSDATETIME()) WITH VALUES;
+        END
+      `)
+    })().catch((error) => {
+      bugSchemaReadyPromise = null
+      throw error
+    })
+  }
+
+  return bugSchemaReadyPromise
+}
+
+function buildStandaloneWorkflow(bug = {}) {
+  const snapshot = bug.ticketSnapshot || {}
+  return {
+    ticket: {
+      ticketId: '',
+      title: '',
+      customerProblemDescription: snapshot.customerProblemDescription || '',
+      projectId: snapshot.projectId || '',
+      productType: 'Aplicacao web',
+      portalArea: snapshot.portalArea || '',
+      moduleId: snapshot.moduleId || '',
+      environment: snapshot.environment || '',
+      version: snapshot.version || '',
+      origin: snapshot.origin || 'Interno',
+      baseReference: snapshot.baseReference || '',
+      accessUrl: snapshot.accessUrl || '',
+      username: snapshot.username || '',
+      password: snapshot.password || '',
+      companyCode: snapshot.companyCode || '',
+      unitCode: snapshot.unitCode || '',
+      branchName: snapshot.branchName || '',
+      developerChangelog: snapshot.developerChangelog || '',
+      documentoBaseName: snapshot.documentoBaseName || '',
+      supportAttachments: [],
+    },
+    problem: {
+      problemDescription: snapshot.customerProblemDescription || '',
+      initialAnalysis: snapshot.initialAnalysis || '',
+      expectedBehavior: bug.expectedBehavior || '',
+      reportedBehavior: bug.obtainedBehavior || '',
+      relatedDocumentation: '',
+      testData: '',
+    },
+    retest: {
+      preconditions: '',
+      gifName: '',
+      gifPreviewUrl: '',
+      frames: [],
+      steps: [],
+      obtainedBehavior: bug.obtainedBehavior || '',
+      status: 'Parcial',
+      uploads: [],
+    },
+    scenarios: [],
+    classification: {
+      reusable: false,
+      mainModuleId: snapshot.moduleId || '',
+      impactedModuleIds: [],
+      criticality: 'Media',
+      automationCandidate: false,
+      automationName: '',
+    },
+    currentStep: 0,
+    aiResponse: '',
   }
 }
 
@@ -112,7 +217,9 @@ async function resolveCatalogNames(projectId, moduleId) {
   }
 }
 
-async function loadWorkflow(ticketId, auth) {
+async function loadWorkflow(ticketId, auth, bug = {}) {
+  if (!ticketId) return buildStandaloneWorkflow(bug)
+
   try {
     return await loadWorkflowProgress(ticketId, auth)
   } catch (error) {
@@ -130,14 +237,17 @@ async function loadBug(ticketId, bugId) {
 }
 
 async function loadBugById(bugId) {
+  await ensureBugsSchema()
   const pool = await getPool()
   if (pool) {
     const request = createRequest(pool)
     request.input('bugId', sql.NVarChar(120), bugId)
     const result = await request.query(`
-      SELECT b.*, ownerUser.Nome AS OwnerName
+      SELECT b.*, ownerUser.Nome AS OwnerName, p.Nome AS ProjectName, m.Nome AS ModuleName
       FROM dbo.Bugs b
       LEFT JOIN dbo.UsuariosQaOrbit ownerUser ON ownerUser.UserId = b.CreatedByUserId
+      LEFT JOIN dbo.Projetos p ON p.Id = b.ProjetoId
+      LEFT JOIN dbo.Modulos m ON m.Id = b.ModuloId
       WHERE b.BugId = @bugId;
       SELECT * FROM dbo.BugPassosReproducao WHERE BugId = @bugId ORDER BY Ordem;
       SELECT * FROM dbo.BugQuadros WHERE BugId = @bugId ORDER BY OrdemExibicao;
@@ -146,10 +256,10 @@ async function loadBugById(bugId) {
     const bugRow = result.recordsets[0]?.[0]
     if (bugRow) {
       return {
-        ticketId: bugRow.TicketId,
+        ticketId: bugRow.TicketId || '',
         bug: {
           id: bugRow.BugId,
-          ticketId: bugRow.TicketId,
+          ticketId: bugRow.TicketId || '',
           title: bugRow.Titulo,
           expectedBehavior: bugRow.ComportamentoEsperado || '',
           obtainedBehavior: bugRow.ComportamentoObtido || '',
@@ -181,10 +291,12 @@ async function loadBugById(bugId) {
             })),
           },
           ticketSnapshot: {
-            ticketId: bugRow.TicketId,
+            ticketId: bugRow.TicketId || '',
             ticketTitle: '',
             projectId: bugRow.ProjetoId ? String(bugRow.ProjetoId) : '',
+            projectName: bugRow.ProjectName || '',
             moduleId: bugRow.ModuloId ? String(bugRow.ModuloId) : '',
+            moduleName: bugRow.ModuleName || '',
             portalArea: '',
             environment: bugRow.Ambiente || '',
             version: bugRow.Versao || '',
@@ -464,8 +576,86 @@ function buildConclusionParagraphs(bug, workflow) {
   return [new Paragraph('Bug documentado para apoio ao time de desenvolvimento.')]
 }
 
+async function buildBugReportChildren(found, workflow, evidenceFrames, options = {}) {
+  const children = []
+  const title = options.title || 'Relato de Bug'
+
+  if (options.pageBreakBefore) {
+    children.push(new Paragraph({ children: [new TextRun({ text: '', break: 1 })] }))
+  }
+
+  children.push(buildDocumentTitle(title))
+  children.push(buildSectionSeparator())
+  children.push(buildSectionTitle('Ambiente de Execucao'))
+  children.push(...buildEnvironmentBlock(found.bug.ticketSnapshot || {}))
+  children.push(buildSectionSeparator())
+  children.push(buildSectionTitle('Dados do Chamado'))
+  children.push(...buildCalledContextBlock(found.bug.ticketSnapshot || {}))
+  children.push(buildSectionSeparator())
+  children.push(buildSectionTitle('Dados do Bug'))
+  children.push(...buildBugDataBlock(found.bug))
+  children.push(buildSectionSeparator())
+  children.push(buildSectionTitle('Passo a Passo para Reproducao'))
+
+  if (found.bug.reproductionSteps.length > 0) {
+    for (const step of found.bug.reproductionSteps) {
+      children.push(...buildMultilineParagraphs(`PASSO ${step.order}`, { spacing: { before: 180, after: 70 } }))
+      children.push(...buildMultilineParagraphs(step.description, { spacing: { after: step.observedResult ? 80 : 120 } }))
+
+      if (step.observedResult) {
+        children.push(
+          new Paragraph({
+            children: [
+              new TextRun({ text: 'Resultado observado: ', bold: true, color: '1F2933' }),
+              new TextRun(step.observedResult),
+            ],
+            spacing: { after: 120 },
+          }),
+        )
+      }
+    }
+  } else {
+    children.push(new Paragraph('Nenhum passo de reproducao cadastrado.'))
+  }
+
+  children.push(buildSectionSeparator())
+  children.push(buildSectionTitle('Evidencias'))
+
+  if (evidenceFrames.length > 0) {
+    for (let index = 0; index < evidenceFrames.length; index += 1) {
+      const frame = evidenceFrames[index]
+      const imageBuffer = await fs.readFile(frame.filePath)
+      children.push(buildStepTitle(`EVIDENCIA ${index + 1}`, { before: index === 0 ? 180 : 360, after: 140 }))
+      children.push(
+        new Paragraph({
+          children: [new ImageRun({ data: imageBuffer, transformation: { width: 520, height: 293 } })],
+          alignment: AlignmentType.CENTER,
+          spacing: { after: frame.description ? 100 : 180 },
+        }),
+      )
+
+      if (frame.description) {
+        children.push(...buildMultilineParagraphs(frame.description, { alignment: AlignmentType.CENTER, spacing: { after: 180 } }))
+      }
+    }
+  } else if (workflow.ticket?.supportAttachments?.length || workflow.retest?.uploads?.length) {
+    const attachments = [...(workflow.ticket?.supportAttachments || []), ...(workflow.retest?.uploads || [])]
+    attachments.forEach((attachment) => children.push(...buildMultilineParagraphs(attachment)))
+  } else {
+    children.push(new Paragraph('Nenhuma evidencia visual foi registrada para este chamado.'))
+  }
+
+  children.push(buildSectionSeparator())
+  children.push(buildSectionTitle('Conclusao'))
+  children.push(buildStatusBadge(found.bug.status || '-'))
+  children.push(...buildConclusionParagraphs(found.bug, workflow))
+
+  return children
+}
+
 router.get('/', async (_req, res) => {
   try {
+    await ensureBugsSchema()
     const scope = resolveWorkspaceScope(_req.auth, _req.query.scope)
     const pool = await getPool()
     if (pool) {
@@ -480,28 +670,33 @@ router.get('/', async (_req, res) => {
           StatusBug AS status,
           Severidade AS severity,
           Prioridade AS priority,
-          DataCriacao AS createdAt,
-          DataAtualizacao AS updatedAt,
-          CAST(ProjetoId AS VARCHAR(20)) AS projectId,
-          CAST(ModuloId AS VARCHAR(20)) AS moduleId,
-          CreatedByUserId AS createdByUserId,
+          dbo.Bugs.DataCriacao AS createdAt,
+          dbo.Bugs.DataAtualizacao AS updatedAt,
+          CAST(dbo.Bugs.ProjetoId AS VARCHAR(20)) AS projectId,
+          p.Nome AS projectName,
+          CAST(dbo.Bugs.ModuloId AS VARCHAR(20)) AS moduleId,
+          m.Nome AS moduleName,
+          dbo.Bugs.CreatedByUserId AS createdByUserId,
           ownerUser.Nome AS ownerName
         FROM dbo.Bugs
         LEFT JOIN dbo.UsuariosQaOrbit ownerUser ON ownerUser.UserId = dbo.Bugs.CreatedByUserId
+        LEFT JOIN dbo.Projetos p ON p.Id = dbo.Bugs.ProjetoId
+        LEFT JOIN dbo.Modulos m ON m.Id = dbo.Bugs.ModuloId
         WHERE @scope = 'all' OR dbo.Bugs.CreatedByUserId = @userId
-        ORDER BY DataAtualizacao DESC
+        ORDER BY dbo.Bugs.DataAtualizacao DESC
       `)
 
       return res.json(
         result.recordset.map((row) => ({
           ...row,
+          ticketId: row.ticketId || '',
           createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : new Date().toISOString(),
           updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : new Date().toISOString(),
-            projectName: row.projectId || '-',
-            moduleName: row.moduleId || '-',
-            createdByUserId: row.createdByUserId || '',
-            ownerName: row.ownerName || '',
-          })),
+          projectName: row.projectName || row.projectId || '-',
+          moduleName: row.moduleName || row.moduleId || '-',
+          createdByUserId: row.createdByUserId || '',
+          ownerName: row.ownerName || '',
+        })),
       )
     }
 
@@ -522,7 +717,7 @@ router.get('/', async (_req, res) => {
           if (scope !== 'all' && !canAccessOwnedRecord(_req.auth, bug.createdByUserId)) continue
           bugs.push({
             id: bug.id,
-            ticketId: bug.ticketId,
+            ticketId: bug.ticketId || '',
             title: bug.title,
             status: bug.status,
             severity: bug.severity,
@@ -552,6 +747,56 @@ router.get('/', async (_req, res) => {
   }
 })
 
+router.post('/export-docx', async (req, res) => {
+  try {
+    const bugIds = Array.isArray(req.body?.bugIds)
+      ? req.body.bugIds.map((bugId) => sanitizeSegment(bugId)).filter((bugId) => bugId && bugId !== 'sem-valor')
+      : []
+    const uniqueBugIds = Array.from(new Set(bugIds))
+
+    if (uniqueBugIds.length === 0) {
+      return res.status(400).json({ message: 'Selecione pelo menos um bug para gerar o documento consolidado.' })
+    }
+
+    const children = [buildDocumentTitle('Relatorio Consolidado de Bugs')]
+
+    for (let index = 0; index < uniqueBugIds.length; index += 1) {
+      const bugId = uniqueBugIds[index]
+      const found = await loadBugById(bugId)
+      if (!found) return res.status(404).json({ message: `Bug ${bugId} nao encontrado.` })
+      if (!canAccessOwnedRecord(req.auth, found.bug.createdByUserId)) {
+        return res.status(403).json({ message: `O bug ${bugId} pertence ao workspace de outro QA.` })
+      }
+
+      const workflow = await loadWorkflow(found.ticketId, req.auth, found.bug)
+      const evidenceFrames = await loadBugFrameEvidence(found.ticketId, found.bug.id)
+      children.push(
+        ...(await buildBugReportChildren(found, workflow, evidenceFrames, {
+          title: `${index + 1}. ${found.bug.id} - ${found.bug.title || 'Bug sem titulo'}`,
+          pageBreakBefore: index > 0,
+        })),
+      )
+    }
+
+    const doc = new Document({
+      sections: [{ children }],
+    })
+
+    const buffer = await Packer.toBuffer(doc)
+    const fileName = `relatorio-bugs-${new Date().toISOString().slice(0, 10)}.docx`
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`)
+    res.setHeader('Content-Length', String(buffer.length))
+    return res.send(buffer)
+  } catch (error) {
+    return res.status(500).json({
+      message: 'Nao foi possivel gerar o Word consolidado dos bugs.',
+      detail: error instanceof Error ? error.message : 'Erro desconhecido',
+    })
+  }
+})
+
 router.get('/:bugId', async (req, res) => {
   try {
     const found = await loadBugById(req.params.bugId)
@@ -560,7 +805,7 @@ router.get('/:bugId', async (req, res) => {
       return res.status(403).json({ message: 'Este bug pertence ao workspace de outro QA.' })
     }
 
-    const workflow = await loadWorkflow(found.ticketId, req.auth)
+    const workflow = await loadWorkflow(found.ticketId, req.auth, found.bug)
     const evidenceFrames = await loadBugFrameEvidence(found.ticketId, found.bug.id)
     return res.json({ bug: found.bug, workflow, evidenceFrames })
   } catch (error) {
@@ -573,19 +818,26 @@ router.get('/:bugId', async (req, res) => {
 
 router.put('/:bugId', async (req, res) => {
   try {
+    await ensureBugsSchema()
     const bugId = sanitizeSegment(req.params.bugId)
-    const ticketId = sanitizeSegment(req.body?.ticketId)
-
-    if (!ticketId || ticketId === 'sem-valor') {
-      return res.status(400).json({ message: 'Informe um chamado valido para vincular o bug.' })
-    }
+    const rawTicketId = String(req.body?.ticketId || '').trim()
+    const ticketId = rawTicketId ? sanitizeSegment(rawTicketId) : ''
+    const hasProjectIdPayload = Object.prototype.hasOwnProperty.call(req.body ?? {}, 'projectId')
+    const hasModuleIdPayload = Object.prototype.hasOwnProperty.call(req.body ?? {}, 'moduleId')
+    const projectId = String(req.body?.projectId || '').trim()
+    const moduleId = String(req.body?.moduleId || '').trim()
 
     const currentBug = await loadBugById(bugId)
     if (currentBug && !canAccessOwnedRecord(req.auth, currentBug.bug.createdByUserId)) {
       return res.status(403).json({ message: 'Este bug pertence ao workspace de outro QA.' })
     }
 
-    const workflow = await loadWorkflow(ticketId, req.auth)
+    const workflow = ticketId ? await loadWorkflow(ticketId, req.auth, currentBug?.bug) : buildStandaloneWorkflow(currentBug?.bug)
+    workflow.ticket = {
+      ...workflow.ticket,
+      projectId: hasProjectIdPayload ? projectId : workflow.ticket?.projectId || '',
+      moduleId: hasModuleIdPayload ? moduleId : workflow.ticket?.moduleId || '',
+    }
     const reproductionSteps = normalizeSteps(req.body?.reproductionSteps)
     if (reproductionSteps.length === 0) {
       return res.status(400).json({ message: 'Cadastre pelo menos um passo de reproducao para salvar o bug.' })
@@ -593,7 +845,7 @@ router.put('/:bugId', async (req, res) => {
 
     const catalogNames = await resolveCatalogNames(workflow.ticket?.projectId, workflow.ticket?.moduleId)
     const { baseDirectory, bugPath } = bugPaths(ticketId, bugId)
-    const existingBug = currentBug?.bug ?? (await loadBug(ticketId, bugId).catch(() => null))
+    const existingBug = currentBug?.bug ?? (ticketId ? await loadBug(ticketId, bugId).catch(() => null) : null)
     const createdAt = existingBug?.createdAt || new Date().toISOString()
     const updatedAt = new Date().toISOString()
 
@@ -644,7 +896,7 @@ router.put('/:bugId', async (req, res) => {
       try {
         const bugRequest = transaction.request()
         bugRequest.input('bugId', sql.NVarChar(120), bugId)
-        bugRequest.input('ticketId', sql.NVarChar(120), ticketId)
+        bugRequest.input('ticketId', sql.NVarChar(120), ticketId || null)
         bugRequest.input('titulo', sql.NVarChar(300), bugRecord.title)
         bugRequest.input('comportamentoEsperado', sql.NVarChar(sql.MAX), bugRecord.expectedBehavior)
         bugRequest.input('comportamentoObtido', sql.NVarChar(sql.MAX), bugRecord.obtainedBehavior)
@@ -752,7 +1004,7 @@ router.get('/:bugId/export-docx', async (req, res) => {
       return res.status(403).json({ message: 'Este bug pertence ao workspace de outro QA.' })
     }
 
-    const workflow = await loadWorkflow(found.ticketId, req.auth)
+    const workflow = await loadWorkflow(found.ticketId, req.auth, found.bug)
     const evidenceFrames = await loadBugFrameEvidence(found.ticketId, found.bug.id)
     const { docxPath, safeBugId } = bugPaths(found.ticketId, found.bug.id)
 
@@ -849,12 +1101,14 @@ router.post('/:bugId/quadros', async (req, res) => {
     const { ticketId, imageDataUrl, timestampLabel, description } = req.body ?? {}
     const bugId = sanitizeSegment(req.params.bugId)
 
-    if (!ticketId || !imageDataUrl || !timestampLabel) {
-      return res.status(400).json({ message: 'ticketId, imageDataUrl e timestampLabel sao obrigatorios.' })
+    if (!imageDataUrl || !timestampLabel) {
+      return res.status(400).json({ message: 'imageDataUrl e timestampLabel sao obrigatorios.' })
     }
 
+    const found = await loadBugById(bugId)
+    const resolvedTicketId = sanitizeSegment(ticketId || found?.ticketId || standaloneBugTicketId)
     const pngBase64 = ensurePngDataUrl(imageDataUrl)
-    const { safeTicketId, safeBugId, framesDirectory, metadataPath } = bugFramesPaths(ticketId, bugId)
+    const { safeTicketId, safeBugId, framesDirectory, metadataPath } = bugFramesPaths(resolvedTicketId, bugId)
     await fs.mkdir(framesDirectory, { recursive: true })
     const fileName = await nextFrameFileName(framesDirectory)
     const filePath = path.join(framesDirectory, fileName)
@@ -865,7 +1119,7 @@ router.post('/:bugId/quadros', async (req, res) => {
     const metadata = await readMetadata(metadataPath)
     metadata.push({
       id: `${safeBugId}-${fileName}`,
-      originalTicketId: ticketId,
+      originalTicketId: resolvedTicketId,
       fileName,
       timestampLabel,
       description: description || '',
@@ -874,7 +1128,7 @@ router.post('/:bugId/quadros', async (req, res) => {
     await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2), 'utf-8')
 
     const pool = await getPool()
-    if (pool) {
+    if (pool && found?.bug) {
       const request = createRequest(pool)
       request.input('quadroId', sql.NVarChar(120), `${safeBugId}-${fileName}`)
       request.input('bugId', sql.NVarChar(120), bugId)

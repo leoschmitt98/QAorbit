@@ -28,7 +28,7 @@ export function DocumentDetailPage() {
         }
       />
 
-      <section className="grid gap-6 xl:grid-cols-[1.15fr,0.85fr]">
+      <section className="space-y-6">
         <Card className="space-y-5">
           <div className="flex flex-wrap gap-2">
             <span className="inline-flex rounded-full border border-accent/20 bg-accent/8 px-3 py-1 text-xs font-semibold text-foreground">

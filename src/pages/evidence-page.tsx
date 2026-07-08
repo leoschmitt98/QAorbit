@@ -19,7 +19,7 @@ export function EvidencePage() {
         description="Visualize prints, GIFs, videos e logs em uma estrutura pronta para auditoria e reuso."
       />
 
-      <section className="grid gap-6 xl:grid-cols-[0.8fr,1.2fr]">
+      <section className="space-y-6">
         <Card className="space-y-4">
           <div className="flex items-center gap-2">
             <FolderTree className="h-4 w-4 text-accent" />

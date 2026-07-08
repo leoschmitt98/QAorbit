@@ -88,7 +88,7 @@ export function DemandasPage() {
         description="Organize cards de produto separados dos chamados, com visao geral da demanda e tarefas internas por local de teste, modulo ou frente."
       />
 
-      <section className="grid gap-6 xl:grid-cols-[0.9fr,1.1fr]">
+      <section className="space-y-6">
         <Card className="space-y-4">
           <div>
             <p className="text-sm text-muted">Nova demanda</p>

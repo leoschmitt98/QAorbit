@@ -404,7 +404,7 @@ export function SecuritySmokePage() {
           )}
         </Card>
 
-        <div className="grid gap-6 xl:grid-cols-[0.9fr,1.1fr]">
+        <div className="space-y-6">
           <Card className="space-y-4">
             {result ? (
               <div className="rounded-2xl border border-border bg-white/[0.02] p-4 text-sm text-muted">

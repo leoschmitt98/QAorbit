@@ -2,11 +2,19 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { AppShell } from '@/layouts/app-shell'
 import { useAuth } from '@/hooks/use-auth'
 import { BugDetailPage } from '@/pages/bug-detail-page'
+import {
+  LabsCatalogPage,
+  LabsEnvironmentsPage,
+  LabsHomePage,
+  LabsProgressPage,
+  LabsToolsPage,
+} from '@/pages/labs-pages'
 import { BugInvestigationPage } from '@/pages/bug-investigation-page'
 import { BugsPage } from '@/pages/bugs-page'
 import { CentralAgentsPage } from '@/pages/central-agents-page'
 import { CypressBuilderPage } from '@/pages/cypress-builder-page'
 import { DashboardPage } from '@/pages/dashboard-page'
+import { DatabaseExplorerPage } from '@/pages/database-explorer-page'
 import { DatabaseTestsPage } from '@/pages/database-tests-page'
 import { AutomationBlueprintPage } from '@/pages/automation-blueprint-page'
 import { DemandaDetailPage } from '@/pages/demanda-detail-page'
@@ -27,6 +35,7 @@ import { QaRunnerPage } from '@/pages/qa-runner-page'
 import { ReportsPage } from '@/pages/reports-page'
 import { SecuritySmokePage } from '@/pages/security-smoke-page'
 import { SettingsPage } from '@/pages/settings-page'
+import { SqlQualityAnalyzerPage } from '@/pages/sql-quality-analyzer-page'
 import { SmartRecorderPage } from '@/pages/smart-recorder-page'
 import { PerformanceSmokePage } from '@/pages/performance-smoke-page'
 import { TestPlanDetailPage } from '@/pages/test-plan-detail-page'
@@ -57,6 +66,17 @@ const router = createBrowserRouter([
     element: <ProtectedApp />,
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: 'labs', element: <LabsHomePage /> },
+      { path: 'labs/laboratorios', element: <LabsCatalogPage /> },
+      { path: 'labs/ambientes', element: <LabsEnvironmentsPage /> },
+      { path: 'labs/ferramentas', element: <LabsToolsPage /> },
+      { path: 'labs/progresso', element: <LabsProgressPage /> },
+      { path: 'academy', element: <Navigate to="/labs" replace /> },
+      { path: 'academy/trilhas', element: <Navigate to="/labs/ferramentas" replace /> },
+      { path: 'academy/laboratorios', element: <Navigate to="/labs/laboratorios" replace /> },
+      { path: 'academy/ambientes', element: <Navigate to="/labs/ambientes" replace /> },
+      { path: 'academy/videoaulas', element: <Navigate to="/labs/ferramentas" replace /> },
+      { path: 'academy/progresso', element: <Navigate to="/labs/progresso" replace /> },
       { path: 'agents', element: <CentralAgentsPage /> },
       { path: 'analysis/new', element: <NewAnalysisPage /> },
       { path: 'automation/blueprint', element: <AutomationBlueprintPage /> },
@@ -64,7 +84,10 @@ const router = createBrowserRouter([
       { path: 'automation/cypress-builder', element: <CypressBuilderPage /> },
       { path: 'automation/smart-recorder', element: <SmartRecorderPage /> },
       { path: 'automation/qa-runner', element: <QaRunnerPage /> },
+      { path: 'database-explorer', element: <DatabaseExplorerPage /> },
+      { path: 'database-explorer/:schemaId', element: <DatabaseExplorerPage /> },
       { path: 'database-tests', element: <DatabaseTestsPage /> },
+      { path: 'dados-banco/sql-quality-analyzer', element: <SqlQualityAnalyzerPage /> },
       { path: 'technical/performance-smoke', element: <PerformanceSmokePage /> },
       { path: 'technical/security-smoke', element: <SecuritySmokePage /> },
       { path: 'flows/history', element: <FlowHistoryPage /> },

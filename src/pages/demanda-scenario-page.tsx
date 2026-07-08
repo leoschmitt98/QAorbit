@@ -287,7 +287,7 @@ export function DemandaScenarioPage() {
           <h2 className="font-display text-2xl font-bold text-foreground">Escopo funcional</h2>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-[1.25fr,220px] xl:items-end">
+        <div className="grid gap-4 md:grid-cols-2">
           <Field label="Titulo">
             <Input
               value={scenarioDraft.titulo}
@@ -360,7 +360,7 @@ export function DemandaScenarioPage() {
               </div>
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-[1fr,1fr,140px,auto] xl:items-end">
+            <div className="grid gap-4 md:grid-cols-2">
               <Field label="Arquivo">
                 <Input type="file" onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} />
               </Field>

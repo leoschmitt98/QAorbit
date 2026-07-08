@@ -30,7 +30,7 @@ export function ExecutionDetailPage() {
         action={<Button>Salvar execucao</Button>}
       />
 
-      <section className="grid gap-6 xl:grid-cols-[1.05fr,0.95fr]">
+      <section className="space-y-6">
         <Card className="space-y-6">
           <div className="flex items-center justify-between">
             <div>

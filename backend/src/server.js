@@ -8,6 +8,7 @@ import bugsRouter from './routes/bugs.js'
 import chamadosRouter from './routes/chamados.js'
 import automationBuilderRouter from './automation/routes/automation-builder-routes.js'
 import cypressBuilderRouter from './routes/cypress-builder.js'
+import databaseExplorerRouter from './routes/database-explorer.js'
 import databaseTestsRouter from './routes/database-tests.js'
 import demandasRouter from './routes/demandas.js'
 import documentosFuncionaisRouter from './routes/documentos-funcionais.js'
@@ -19,6 +20,7 @@ import projetosRouter from './routes/projetos.js'
 import qaRunnerRouter from './routes/qa-runner.js'
 import quadrosRouter from './routes/quadros.js'
 import securitySmokeRouter from './routes/security-smoke.js'
+import sqlQualityAnalyzerRouter from './routes/sql-quality-analyzer.js'
 import smartRecorderRouter, { handleSmartRecorderCapture } from './routes/smart-recorder.js'
 import performanceSmokeRouter from './routes/performance-smoke.js'
 import testPlansRouter from './routes/test-plans.js'
@@ -47,10 +49,12 @@ app.use('/api', requireAuth)
 app.use('/api/projetos', projetosRouter)
 app.use('/api/automation', automationBuilderRouter)
 app.use('/api/cypress-builder', cypressBuilderRouter)
+app.use('/api/database-explorer', databaseExplorerRouter)
 app.use('/api/database-tests', databaseTestsRouter)
 app.use('/api/qa-runner', qaRunnerRouter)
 app.use('/api/performance-smoke', performanceSmokeRouter)
 app.use('/api/security-smoke', securitySmokeRouter)
+app.use('/api/sql-quality-analyzer', sqlQualityAnalyzerRouter)
 app.use('/api/smart-recorder', smartRecorderRouter)
 app.use('/api/projeto-portais', projetoPortaisRouter)
 app.use('/api/modulos', modulosRouter)

@@ -676,7 +676,7 @@ export function SmartRecorderPage() {
               </label>
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-[1.3fr,0.7fr]">
+            <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-2">
                 <span className="text-sm font-semibold text-foreground">URL inicial</span>
                 <Input value={startUrl} onChange={(event) => setStartUrl(event.target.value)} placeholder="https://app.exemplo.com/login" />
@@ -753,7 +753,7 @@ export function SmartRecorderPage() {
               </Button>
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-[0.7fr,1.3fr]">
+            <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-2">
                 <span className="text-sm font-semibold text-foreground">Acao</span>
                 <select

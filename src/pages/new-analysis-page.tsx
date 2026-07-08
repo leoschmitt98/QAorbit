@@ -1095,12 +1095,12 @@ export function NewAnalysisPage() {
           <div>
             <p className="text-sm font-semibold text-foreground">Organizacao da tela</p>
             <p className="text-sm text-muted">
-              Use o modo de foco para priorizar o preenchimento da analise e abrir o painel lateral apenas quando precisar.
+              Use o modo de foco para priorizar o preenchimento e exibir a secao de apoio apenas quando precisar.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <GlowButton onClick={() => setIsSupportRailCollapsed((current) => !current)}>
-              {isSupportRailCollapsed ? 'Mostrar painel lateral' : 'Focar formulario'}
+              {isSupportRailCollapsed ? 'Mostrar secao de apoio' : 'Ocultar secao de apoio'}
             </GlowButton>
           </div>
         </div>
@@ -1123,13 +1123,7 @@ export function NewAnalysisPage() {
           ))}
         </div>
 
-        <div
-          className={`grid gap-6 ${
-            isSupportRailCollapsed
-              ? 'grid-cols-1'
-              : 'xl:grid-cols-[minmax(0,1.45fr),minmax(320px,0.55fr)] 2xl:grid-cols-[minmax(0,1.35fr),minmax(360px,0.65fr)]'
-          }`}
-        >
+        <div className="space-y-6">
           <div className="space-y-6">
             {currentStep === 0 ? (
               <TicketContextForm
@@ -1208,7 +1202,7 @@ export function NewAnalysisPage() {
           </div>
 
           {!isSupportRailCollapsed ? (
-          <div className="space-y-6 xl:sticky xl:top-28 xl:self-start">
+          <div className="space-y-6">
             <Card className="space-y-4">
               {activeAgent ? (
                 <div className="rounded-2xl border border-accent/25 bg-accent/8 p-4">

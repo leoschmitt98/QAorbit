@@ -9,6 +9,7 @@
     "dev:backend": "node --watch backend/src/server.js",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "seed:demo": "node scripts/seed-demo-data.js",
     "seed:history": "powershell -ExecutionPolicy Bypass -File .\\scripts\\seed-historico-testes.ps1"
   },
   "devDependencies": {

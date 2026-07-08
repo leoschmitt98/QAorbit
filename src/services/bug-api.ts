@@ -30,7 +30,9 @@ export interface BugDetailResponse {
 }
 
 interface SaveBugPayload {
-  ticketId: string
+  ticketId?: string
+  projectId?: string
+  moduleId?: string
   title: string
   expectedBehavior: string
   obtainedBehavior: string
@@ -96,6 +98,35 @@ export async function downloadBugDocx(bugId: string) {
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = `relato-bug-${bugId}.docx`
+  anchor.style.display = 'none'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+
+  window.setTimeout(() => {
+    window.URL.revokeObjectURL(url)
+  }, 30_000)
+}
+
+export async function downloadSelectedBugsDocx(bugIds: string[]) {
+  const response = await fetch('/api/bugs/export-docx', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ bugIds }),
+  })
+
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null)
+    throw new Error(errorBody?.message || 'Nao foi possivel gerar o Word consolidado dos bugs.')
+  }
+
+  const blob = await response.blob()
+  const url = window.URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `relatorio-bugs-selecionados.docx`
   anchor.style.display = 'none'
   document.body.appendChild(anchor)
   anchor.click()

@@ -265,7 +265,7 @@ export function ProjectDetailPage() {
         description="Monte um escopo funcional parecido com repositorio: locais de teste do projeto, modulos dentro de cada local e documentos vinculados ao lugar certo."
       />
 
-      <section className="grid gap-6 xl:grid-cols-[1.1fr,0.9fr]">
+      <section className="space-y-6">
         <Card className="space-y-5">
           <div>
             <p className="text-sm text-muted">Estrutura do projeto</p>

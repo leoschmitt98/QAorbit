@@ -354,7 +354,7 @@ export function DatabaseTestsPage() {
       ) : null}
 
       {activeTab === 'new' ? (
-        <div className="grid gap-6 xl:grid-cols-[1.2fr,0.8fr]">
+        <div className="space-y-6">
           <Card className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -387,7 +387,7 @@ export function DatabaseTestsPage() {
               <textarea value={form.actualResult} onChange={(event) => updateForm('actualResult', event.target.value)} className={textareaClass()} placeholder="Resultado obtido" />
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-[0.5fr,1.5fr]">
+            <div className="grid gap-4 md:grid-cols-2">
               <select value={form.status} onChange={(event) => updateForm('status', event.target.value as DatabaseTestStatus)} className="h-11 w-full rounded-2xl border border-border bg-black/20 px-4 text-sm text-foreground outline-none focus:border-accent/40">
                 {DATABASE_TEST_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
               </select>
@@ -442,7 +442,7 @@ export function DatabaseTestsPage() {
       ) : null}
 
       {activeTab === 'history' ? (
-        <div className="grid gap-6 xl:grid-cols-[0.95fr,1.05fr]">
+        <div className="space-y-6">
           <Card className="space-y-4">
             <div>
               <p className="text-sm text-muted">Historico</p>

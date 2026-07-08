@@ -121,7 +121,7 @@ export function PerformanceSmokePage() {
 
       <Card className="rounded-2xl border border-border bg-white/[0.02] p-4 text-sm text-muted">{message}</Card>
 
-      <section className="grid gap-6 xl:grid-cols-[1fr,0.95fr]">
+      <section className="space-y-6">
         <div className="space-y-6">
           <Card className="space-y-5">
             <div>
@@ -147,7 +147,7 @@ export function PerformanceSmokePage() {
               </Field>
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-[0.8fr,1.2fr]">
+            <div className="grid gap-4 md:grid-cols-2">
               <Field label="Metodo HTTP">
                 <select
                   value={form.method}

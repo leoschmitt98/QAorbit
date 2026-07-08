@@ -162,7 +162,7 @@ function FlowCard({
         <InfoBlock label="Cenarios extras" value={String(flow.scenariosCount)} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr,auto]">
+      <div className="space-y-4">
         <div className="rounded-2xl border border-border bg-white/[0.02] p-4 text-sm text-muted">
           <p>Ultima atualizacao: {formatDate(flow.updatedAt)}</p>
           <p className="mt-2">

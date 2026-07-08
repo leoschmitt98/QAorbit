@@ -61,7 +61,7 @@ export function HistoricalTestDetailPage() {
         </div>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[1.1fr,0.9fr]">
+      <div className="space-y-6">
         <Card className="space-y-5">
           <SectionTitle text="Contexto funcional" />
           <DetailLine label="Resumo do problema" value={record.resumoProblema || '-'} multiline />
