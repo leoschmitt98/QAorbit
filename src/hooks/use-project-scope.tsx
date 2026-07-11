@@ -5,6 +5,7 @@ const STORAGE_KEY = 'qa-orbit:selected-project-id'
 interface ProjectScopeContextValue {
   selectedProjectId: string
   setSelectedProjectId: (projectId: string) => void
+  clearSelectedProjectId: () => void
 }
 
 const ProjectScopeContext = createContext<ProjectScopeContextValue | null>(null)
@@ -30,10 +31,15 @@ export function ProjectScopeProvider({ children }: { children: ReactNode }) {
     window.localStorage.removeItem(STORAGE_KEY)
   }
 
+  function clearSelectedProjectId() {
+    setSelectedProjectId('')
+  }
+
   const value = useMemo(
     () => ({
       selectedProjectId,
       setSelectedProjectId,
+      clearSelectedProjectId,
     }),
     [selectedProjectId],
   )

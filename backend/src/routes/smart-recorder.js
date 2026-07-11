@@ -8,7 +8,7 @@ const TEXT_LIMIT = 500
 const SELECTOR_LIMIT = 1000
 const VALUE_LIMIT = 2000
 const CAPTURE_TOKEN_TTL_MINUTES = 30
-const allowedActions = new Set(['click', 'type', 'select', 'check', 'uncheck', 'submit'])
+const allowedActions = new Set(['click', 'type', 'select', 'check', 'uncheck', 'submit', 'assertUrl'])
 
 let schemaReadyPromise
 
@@ -70,6 +70,7 @@ function normalizeAction(action) {
   const normalized = normalizeString(action || 'click', 40).toLowerCase()
   if (normalized === 'assertion' || normalized === 'assertvisible') return 'assertVisible'
   if (normalized === 'asserttext') return 'assertText'
+  if (normalized === 'asserturl') return 'assertUrl'
   return allowedActions.has(normalized) ? normalized : 'click'
 }
 
@@ -154,8 +155,24 @@ function variableNameFromValue(value) {
   return match ? match[1] : null
 }
 
+function stableContainsText(value) {
+  const text = normalizeString(value, TEXT_LIMIT)
+  if (!text) return ''
+
+  const barcode = text.match(/\b\d{8,14}\b/)
+  if (barcode && (text.length > 60 || /R\$\s*\d/i.test(text))) return barcode[0]
+
+  if (text.length <= 120) return text
+  return text.slice(0, 120)
+}
+
 function slugForTestId(step) {
-  const base = normalizeString(step.elementText || step.title || step.elementName || step.ariaLabel || step.action || 'elemento', 80)
+  const stableText = stableContainsText(step.elementText)
+  const hasProductCode = stableText && /^\d{8,14}$/.test(stableText)
+  const base = normalizeString(
+    hasProductCode ? `produto-${stableText}` : stableText || step.title || step.elementName || step.ariaLabel || step.action || 'elemento',
+    80,
+  )
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -174,7 +191,7 @@ function normalizeCypressTarget(step) {
   const selector = normalizeString(step.selectorRecommended, SELECTOR_LIMIT)
   const fallbackSelector = normalizeString(step.selectorFallback, SELECTOR_LIMIT) || buildFallbackSelector(step)
   const containsSelector = parseContainsSelector(selector)
-  const elementText = normalizeString(step.elementText || containsSelector?.text, 120)
+  const elementText = stableContainsText(step.elementText || containsSelector?.text)
 
   const dataTestId = normalizeString(step.dataTestId, 250)
   if (dataTestId && !looksSensitiveSelectorValue(dataTestId)) {
@@ -408,6 +425,7 @@ function mapStep(row) {
 }
 
 function buildBlueprint(session, steps) {
+  const normalizedSteps = normalizeRecordedStepsForAutomation(steps)
   return {
     id: session.id,
     name: session.name,
@@ -417,10 +435,10 @@ function buildBlueprint(session, steps) {
     },
     startUrl: session.startUrl,
     environment: session.environment,
-    steps: steps.map((step) => {
+    steps: normalizedSteps.map((step, index) => {
       const target = normalizeCypressTarget(step)
       return {
-        order: step.order,
+        order: index + 1,
         action: step.action === 'assertion' ? 'assertVisible' : step.action,
         target: {
           strategy: target.strategy,
@@ -440,10 +458,58 @@ function buildBlueprint(session, steps) {
   }
 }
 
+function sameAutomationTarget(left, right) {
+  return (
+    normalizeString(left.action) === normalizeString(right.action) &&
+    normalizeString(left.selectorRecommended, SELECTOR_LIMIT) === normalizeString(right.selectorRecommended, SELECTOR_LIMIT) &&
+    normalizeString(left.currentUrl, 1000) === normalizeString(right.currentUrl, 1000)
+  )
+}
+
+function isNoiseStep(step) {
+  const action = normalizeString(step.action)
+  const tagName = normalizeString(step.tagName, 80).toLowerCase()
+  const selector = normalizeString(step.selectorRecommended, SELECTOR_LIMIT).toLowerCase()
+  const elementText = normalizeString(step.elementText, TEXT_LIMIT).toLowerCase()
+  if (action === 'click' && ['td', 'th'].includes(tagName) && selector.includes('tfoot')) return true
+  if (
+    action === 'click' &&
+    tagName === 'button' &&
+    selector === 'button' &&
+    ['pausar', 'retomar', 'parar'].includes(elementText)
+  ) return true
+  return false
+}
+
+function normalizeRecordedStepsForAutomation(steps) {
+  const ordered = [...steps].sort((left, right) => Number(left.order || 0) - Number(right.order || 0))
+  const normalized = []
+
+  for (const step of ordered) {
+    if (isNoiseStep(step)) continue
+
+    const previous = normalized[normalized.length - 1]
+    if (previous && sameAutomationTarget(previous, step)) {
+      if (step.action === 'type') {
+        normalized[normalized.length - 1] = step
+        continue
+      }
+
+      if (normalizeString(previous.inputValue) === normalizeString(step.inputValue)) {
+        continue
+      }
+    }
+
+    normalized.push(step)
+  }
+
+  return normalized
+}
+
 function buildPageObjectSuggestion(steps) {
   const seen = new Set()
   const lines = ['export const page = {']
-  for (const step of steps) {
+  for (const step of normalizeRecordedStepsForAutomation(steps)) {
     const target = normalizeCypressTarget(step)
     if (target.strategy !== 'css' || target.selectorQuality !== 'strong' || seen.has(target.selector)) continue
     seen.add(target.selector)
@@ -468,7 +534,7 @@ function buildCypressStepsSuggestion(steps) {
     return `'${rawValue.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
   }
 
-  return steps
+  return normalizeRecordedStepsForAutomation(steps)
     .map((step) => {
       const target = normalizeCypressTarget(step)
       const getTarget = target.recommendedCommand === 'contains'
@@ -644,6 +710,60 @@ async function nextOrder(pool, sessionId) {
   const result = await request.query('SELECT ISNULL(MAX(Ordem), 0) + 1 AS NextOrder FROM dbo.SmartRecorderSteps WHERE SessionId = @sessionId')
   return Number(result.recordset[0]?.NextOrder || 1)
 }
+
+router.get('/sessions', async (req, res) => {
+  try {
+    await ensureSmartRecorderSchema()
+    const pool = await getPool()
+    if (!pool) throw new Error('Smart Recorder requer banco configurado.')
+
+    const request = createRequest(pool)
+    request.input('userId', sql.NVarChar(120), req.auth?.userId || '')
+    request.input('projectId', sql.Int, toNullableInt(req.query?.projectId))
+    const result = await request.query(`
+      SELECT
+        s.*,
+        p.Nome AS ProjectName,
+        COUNT(st.Id) AS StepsCount,
+        SUM(CASE
+          WHEN st.SelectorRecommended IS NULL OR st.SelectorRecommended = '' THEN 1
+          WHEN st.SelectorRecommended LIKE '%:nth-child%' THEN 1
+          WHEN st.SelectorRecommended LIKE '%:nth-of-type%' THEN 1
+          WHEN st.SelectorRecommended LIKE '%:contains%' THEN 1
+          ELSE 0
+        END) AS FragileSelectorsCount
+      FROM dbo.SmartRecorderSessions s
+      INNER JOIN dbo.Projetos p ON p.Id = s.ProjetoId
+      LEFT JOIN dbo.SmartRecorderSteps st ON st.SessionId = s.Id
+      WHERE (@projectId IS NULL OR s.ProjetoId = @projectId)
+        AND (@userId = '' OR ${req.auth?.canViewAll ? '1 = 1' : 's.CriadoPorUsuarioId = @userId'})
+      GROUP BY
+        s.Id,
+        s.ProjetoId,
+        s.NomeFluxo,
+        s.UrlInicial,
+        s.Ambiente,
+        s.Status,
+        s.Observacoes,
+        s.CaptureToken,
+        s.CaptureTokenExpiresAt,
+        s.CriadoPorUsuarioId,
+        s.CriadoEm,
+        s.AtualizadoEm,
+        s.FinalizadoEm,
+        p.Nome
+      ORDER BY s.AtualizadoEm DESC
+    `)
+
+    return res.json(result.recordset.map((row) => ({
+      ...mapSession(row, []),
+      stepsCount: Number(row.StepsCount || 0),
+      fragileSelectorsCount: Number(row.FragileSelectorsCount || 0),
+    })))
+  } catch (error) {
+    return res.status(500).json({ message: error instanceof Error ? error.message : 'Nao foi possivel listar gravacoes.' })
+  }
+})
 
 router.post('/sessions', async (req, res) => {
   try {
@@ -976,6 +1096,53 @@ export async function handleSmartRecorderCapture(req, res) {
     const selectorChoice = chooseSelector(req.body || {})
     const fallbackSelector = normalizeString(req.body?.selectorFallback, SELECTOR_LIMIT) || buildFallbackSelector(req.body || {})
     const value = normalizeCapturedValue({ ...req.body, action })
+    const selectorRecommended = normalizeString(req.body?.selectorRecommended, SELECTOR_LIMIT) || selectorChoice.selector
+    const currentUrl = normalizeString(req.body?.currentUrl, 1000)
+
+    if (action === 'type' && selectorRecommended) {
+      const lastStepRequest = createRequest(pool)
+      lastStepRequest.input('sessionId', sql.NVarChar(120), req.params.id)
+      const lastStepResult = await lastStepRequest.query(`
+        SELECT TOP 1 Id, Action, SelectorRecommended, CurrentUrl
+        FROM dbo.SmartRecorderSteps
+        WHERE SessionId = @sessionId
+        ORDER BY Ordem DESC, CreatedAt DESC, Id DESC
+      `)
+      const lastStep = lastStepResult.recordset[0]
+
+      if (
+        lastStep &&
+        normalizeString(lastStep.Action) === 'type' &&
+        normalizeString(lastStep.SelectorRecommended, SELECTOR_LIMIT) === selectorRecommended &&
+        normalizeString(lastStep.CurrentUrl, 1000) === currentUrl
+      ) {
+        const updateRequest = createRequest(pool)
+        updateRequest.input('sessionId', sql.NVarChar(120), req.params.id)
+        updateRequest.input('stepId', sql.NVarChar(120), lastStep.Id)
+        updateRequest.input('title', sql.NVarChar(250), normalizeString(req.body?.title, 250))
+        updateRequest.input('inputValue', sql.NVarChar(sql.MAX), value.value)
+        updateRequest.input('valueMode', sql.NVarChar(40), value.valueMode)
+        updateRequest.input('htmlSnippet', sql.NVarChar(2000), sanitizeHtmlSnippet(req.body || {}))
+        updateRequest.input('notes', sql.NVarChar(sql.MAX), normalizeMultiline(req.body?.notes))
+        await updateRequest.query(`
+          UPDATE dbo.SmartRecorderSteps
+          SET Title = COALESCE(NULLIF(@title, ''), Title),
+              InputValue = @inputValue,
+              ValueMode = @valueMode,
+              HtmlSnippet = @htmlSnippet,
+              Notes = @notes,
+              UpdatedAt = SYSDATETIME()
+          WHERE SessionId = @sessionId AND Id = @stepId;
+
+          UPDATE dbo.SmartRecorderSessions
+          SET AtualizadoEm = SYSDATETIME()
+          WHERE Id = @sessionId;
+        `)
+
+        return res.status(200).json({ ok: true, stepId: lastStep.Id, updated: true })
+      }
+    }
+
     const order = await nextOrder(pool, req.params.id)
     const stepId = newId('smart-step')
     const title = normalizeString(req.body?.title, 250) || `${action} ${normalizeString(req.body?.elementText, 80) || selectorChoice.selector}`
@@ -986,8 +1153,8 @@ export async function handleSmartRecorderCapture(req, res) {
     request.input('order', sql.Int, order)
     request.input('action', sql.NVarChar(40), action)
     request.input('title', sql.NVarChar(250), title)
-    request.input('currentUrl', sql.NVarChar(1000), normalizeString(req.body?.currentUrl, 1000))
-    request.input('selectorRecommended', sql.NVarChar(1000), normalizeString(req.body?.selectorRecommended, SELECTOR_LIMIT) || selectorChoice.selector)
+    request.input('currentUrl', sql.NVarChar(1000), currentUrl)
+    request.input('selectorRecommended', sql.NVarChar(1000), selectorRecommended)
     request.input('selectorFallback', sql.NVarChar(1000), fallbackSelector)
     request.input('selectorReason', sql.NVarChar(500), normalizeString(req.body?.selectorReason, 500) || selectorChoice.reason)
     request.input('elementText', sql.NVarChar(500), normalizeString(req.body?.elementText, TEXT_LIMIT))

@@ -1,5 +1,6 @@
 import type { ChangeEvent } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -21,22 +22,18 @@ import { SectionHeader } from '@/components/ui/section-header'
 import { consumeQaRunnerFailureHandoff } from '@/services/automation-handoff'
 import {
   CYPRESS_BUILDER_EXAMPLE_BLUEPRINT,
-  generateAutomationRunFailureContext,
   generateCypressFailureContext,
-  listAutomationRunItems,
-  listAutomationRuns,
   previewCypressBuilder,
+  saveAutomationSuiteToWorkspace,
   scaffoldAutomationWorkspace,
-  runAutomationBattery,
-  runAutomationSpec,
 } from '@/services/cypress-builder-api'
+import { saveQaRunnerWorkspace } from '@/services/qa-runner-api'
+import { useProjectScope } from '@/hooks/use-project-scope'
+import { cn } from '@/utils/cn'
 import type {
-  AutomationExecutionResult,
   AutomationFramework,
   AutomationLanguage,
   AutomationPattern,
-  AutomationRunHistory,
-  AutomationRunHistoryItem,
   AutomationTestType,
   AutomationWorkspaceStructureResponse,
   CypressBuilderFailureContextResponse,
@@ -69,73 +66,82 @@ function buildDefaultNames(source: unknown) {
   }
 }
 
+function inferWorkspaceNames(source: unknown) {
+  const candidate = source as {
+    name?: string
+    flowName?: string
+    module?: string
+    environment?: string
+    project?: {
+      name?: string
+    }
+  }
+  const suite = buildDefaultNames(source)
+  const projectName = candidate?.project?.name || 'projeto-automacao'
+  const suiteSlug = slugify(candidate?.name || candidate?.flowName || '', '')
+  const inferredModule = suiteSlug.includes('login') ? 'login' : candidate?.module || 'fluxos'
+
+  return {
+    ...suite,
+    projectName: slugify(projectName, 'projeto-automacao'),
+    moduleName: slugify(inferredModule, 'fluxos'),
+    submoduleName: suiteSlug.includes('login') ? '' : slugify(candidate?.name || candidate?.flowName || 'suite', 'suite'),
+  }
+}
+
+function normalizePathPreview(value: string) {
+  return String(value || '').replace(/[\\/]+/g, '\\').replace(/\\$/, '')
+}
+
+function joinPreviewPath(...parts: string[]) {
+  return parts
+    .map((part) => normalizePathPreview(part))
+    .filter(Boolean)
+    .join('\\')
+}
+
+function posixPath(...parts: string[]) {
+  return parts
+    .map((part) => String(part || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, ''))
+    .filter(Boolean)
+    .join('/')
+}
+
 const quickSteps = [
   {
-    title: 'Carregue o blueprint',
-    description: 'Importe o JSON exportado pelo Smart Recorder ou cole o conteudo no campo abaixo.',
+    title: '1. Receba o JSON refinado',
+    description: 'Importe o blueprint aprovado na etapa anterior.',
   },
   {
-    title: 'Gere o preview',
-    description: 'Escolha Cypress, Playwright ou Selenium e clique em Gerar codigo.',
+    title: '2. Gere a automacao',
+    description: 'Escolha o framework e gere spec, fixture e caminhos sugeridos.',
   },
   {
-    title: 'Copie os arquivos',
-    description: 'Copie a spec gerada para o caminho sugerido no workspace de automacao.',
+    title: '3. Refine e salve',
+    description: 'Revise avisos, use refinamento assistido quando preciso e salve a suite no workspace.',
   },
   {
-    title: 'Execute a bateria',
-    description: 'Informe a pasta do workspace, spec e parametros, depois execute pelo QA Orbit.',
+    title: '4. Envie ao Runner',
+    description: 'Abra o QA Runner para executar a suite registrada.',
   },
 ]
+const QA_ORBIT_AUTOMATION_AGENT_URL = 'https://chatgpt.com/g/g-6a500b3c6e9c8191a2f5cb8f750e99d1-qa-orbit-automation-engineer'
 
 function selectClassName() {
   return 'h-10 w-full rounded-2xl border border-border bg-black/20 px-3 text-sm font-semibold text-foreground outline-none focus:border-accent/40'
 }
 
-function parseEnvText(value: string) {
-  const env: Record<string, string> = {}
-
-  for (const line of value.split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#')) continue
-
-    const separatorIndex = trimmed.indexOf('=')
-    if (separatorIndex <= 0) continue
-
-    env[trimmed.slice(0, separatorIndex).trim()] = trimmed.slice(separatorIndex + 1).trim()
-  }
-
-  return env
-}
-
-function formatDateTime(value: string | null) {
-  if (!value) return '-'
-  return new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(new Date(value))
-}
-
-function formatDuration(ms: number) {
-  if (!Number.isFinite(ms) || ms <= 0) return '0ms'
-  if (ms < 1000) return `${ms}ms`
-  return `${(ms / 1000).toFixed(1)}s`
-}
-
-function statusTone(status: string) {
-  if (status === 'passed') return 'success'
-  if (status === 'failed' || status === 'error') return 'danger'
-  if (status === 'partial') return 'warning'
-  return 'neutral'
-}
-
 export function CypressBuilderPage() {
+  const navigate = useNavigate()
+  const { selectedProjectId } = useProjectScope()
   const [rawBlueprint, setRawBlueprint] = useState('')
   const [testType, setTestType] = useState<AutomationTestType>('web-e2e')
   const [framework, setFramework] = useState<AutomationFramework>('cypress')
   const [language, setLanguage] = useState<AutomationLanguage>('javascript')
   const [pattern, setPattern] = useState<AutomationPattern>('simple')
   const [baseUrl, setBaseUrl] = useState('')
+  const [requiresLogin, setRequiresLogin] = useState(false)
+  const [authenticatedStartPath, setAuthenticatedStartPath] = useState('/Dashboard/Index')
   const [suiteName, setSuiteName] = useState('login admin')
   const [fixtureFileName, setFixtureFileName] = useState('login-admin.json')
   const [specFileName, setSpecFileName] = useState('login-admin.cy.js')
@@ -146,7 +152,7 @@ export function CypressBuilderPage() {
   const [error, setError] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
   const [isGeneratingFailureContext, setIsGeneratingFailureContext] = useState(false)
-  const [copyState, setCopyState] = useState<'fixture' | 'spec' | 'context' | ''>('')
+  const [copyState, setCopyState] = useState<'fixture' | 'spec' | 'context' | 'agent' | ''>('')
   const [failureSpecPath, setFailureSpecPath] = useState('')
   const [failureBaseUrl, setFailureBaseUrl] = useState('')
   const [failureExitCode, setFailureExitCode] = useState('1')
@@ -154,23 +160,16 @@ export function CypressBuilderPage() {
   const [failureStdout, setFailureStdout] = useState('')
   const [failureStderr, setFailureStderr] = useState('')
   const [showFailureHelp, setShowFailureHelp] = useState(false)
-  const [workingDir, setWorkingDir] = useState('')
   const [runSpecPath, setRunSpecPath] = useState('')
-  const [customCommand, setCustomCommand] = useState('')
-  const [envText, setEnvText] = useState('password=minhaSenha')
-  const [runResult, setRunResult] = useState<AutomationExecutionResult | null>(null)
   const [workspaceRoot, setWorkspaceRoot] = useState('')
-  const [automationProjectName, setAutomationProjectName] = useState('sheila')
-  const [automationModuleName, setAutomationModuleName] = useState('painel-admin')
-  const [automationSubmoduleName, setAutomationSubmoduleName] = useState('agendamento')
+  const [automationProjectName, setAutomationProjectName] = useState('projeto-automacao')
+  const [automationModuleName, setAutomationModuleName] = useState('fluxos')
+  const [automationSubmoduleName, setAutomationSubmoduleName] = useState('suite')
   const [workspaceStructure, setWorkspaceStructure] = useState<AutomationWorkspaceStructureResponse | null>(null)
   const [isScaffoldingWorkspace, setIsScaffoldingWorkspace] = useState(false)
-  const [isRunning, setIsRunning] = useState(false)
-  const [historyRuns, setHistoryRuns] = useState<AutomationRunHistory[]>([])
-  const [selectedRun, setSelectedRun] = useState<AutomationRunHistory | null>(null)
-  const [selectedRunItems, setSelectedRunItems] = useState<AutomationRunHistoryItem[]>([])
-  const [isLoadingHistory, setIsLoadingHistory] = useState(false)
-  const [historyError, setHistoryError] = useState('')
+  const [isSavingSuite, setIsSavingSuite] = useState(false)
+  const [savedSuiteFiles, setSavedSuiteFiles] = useState<string[]>([])
+  const [refinedSpecCode, setRefinedSpecCode] = useState('')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const parsedBlueprint = useMemo(() => {
@@ -194,38 +193,34 @@ export function CypressBuilderPage() {
     }
   }, [preview])
 
+  const projectWorkspacePreview = useMemo(
+    () => joinPreviewPath(workspaceRoot || '.\\automation-workspaces', automationProjectName),
+    [automationProjectName, workspaceRoot],
+  )
+  const specPathPreview = useMemo(
+    () => posixPath('cypress', 'e2e', automationModuleName, automationSubmoduleName, specFileName),
+    [automationModuleName, automationSubmoduleName, specFileName],
+  )
+  const fixturePathPreview = useMemo(
+    () => posixPath('cypress', 'fixtures', 'qa-orbit', automationModuleName, automationSubmoduleName, fixtureFileName),
+    [automationModuleName, automationSubmoduleName, fixtureFileName],
+  )
+  const effectiveSpecCode = refinedSpecCode.trim() || preview?.specCode || ''
+  const isUsingRefinedSpec = Boolean(refinedSpecCode.trim())
+
   const currentStepIndex = useMemo(() => {
-    if (runResult) return 3
     if (workspaceStructure) return 2
     if (preview) return 1
     return 0
-  }, [preview, runResult, workspaceStructure])
+  }, [preview, workspaceStructure])
 
   const primaryHint = preview
     ? workspaceStructure
-      ? 'Workspace estruturado. Agora abra a pasta na IDE, instale o framework e execute a suite.'
-      : 'Codigo pronto. Agora estruture o workspace ou copie os arquivos gerados e execute uma spec ou bateria.'
+      ? 'Workspace estruturado. Salve os arquivos gerados e execute a suite pelo QA Runner.'
+      : 'Codigo pronto. Agora estruture o workspace ou copie os arquivos gerados.'
     : parsedBlueprint
       ? 'JSON reconhecido. Escolha o framework e clique em Gerar codigo.'
       : 'Comece importando o arquivo JSON exportado pelo Smart Recorder.'
-
-  async function refreshHistory() {
-    setIsLoadingHistory(true)
-    setHistoryError('')
-
-    try {
-      const response = await listAutomationRuns(30)
-      setHistoryRuns(response.runs)
-    } catch (nextError) {
-      setHistoryError(nextError instanceof Error ? nextError.message : 'Nao foi possivel carregar historico.')
-    } finally {
-      setIsLoadingHistory(false)
-    }
-  }
-
-  useEffect(() => {
-    void refreshHistory()
-  }, [])
 
   useEffect(() => {
     const handoff = consumeQaRunnerFailureHandoff()
@@ -233,7 +228,6 @@ export function CypressBuilderPage() {
 
     setFramework(handoff.framework)
     setSuiteName(handoff.suiteName || handoff.runResult.spec || 'Suite Cypress')
-    setWorkingDir(handoff.workspacePath || '')
     setRunSpecPath(handoff.suiteSpec || handoff.runResult.spec || '')
     setFailureSpecPath(handoff.suiteSpec || handoff.runResult.spec || '')
     setFailureBaseUrl(handoff.baseUrl || '')
@@ -247,7 +241,55 @@ export function CypressBuilderPage() {
     )
   }, [])
 
-  async function handleCopy(kind: 'fixture' | 'spec' | 'context', content: string) {
+  function buildAgentRefinementPrompt() {
+    const blueprintText = parsedBlueprint ? JSON.stringify(parsedBlueprint, null, 2) : rawBlueprint.trim()
+    const generatedCode = preview?.specCode?.trim()
+
+    return [
+      'Voce e um especialista em automacao de testes trabalhando com QA Orbit Automation.',
+      '',
+      'Objetivo:',
+      '- Revisar o blueprint abaixo e melhorar a automacao gerada.',
+      '- Manter dados sensiveis parametrizados com placeholders como {{email}}, {{password}}.',
+      '- Para Cypress 15+, preferir cy.env() para valores parametrizados.',
+      '- Usar cy.get() para seletores CSS fortes.',
+      '- Usar cy.contains(selector, text) para texto visivel.',
+      '- Evitar seletores frageis como nth-child, classes visuais e caminhos longos.',
+      '- Sugerir data-testid quando o seletor estiver medio/fraco.',
+      '',
+      'Configuracao desejada:',
+      `- Framework: ${framework}`,
+      `- Linguagem: ${language}`,
+      `- Padrao: ${pattern}`,
+      `- Suite: ${suiteName}`,
+      `- Spec: ${specFileName}`,
+      `- Fixture: ${fixtureFileName}`,
+      `- Base URL: ${baseUrl || 'nao informada'}`,
+      `- Requer login: ${requiresLogin ? 'sim, usar cy.login() no beforeEach' : 'nao'}`,
+      requiresLogin ? `- Tela inicial apos login: ${authenticatedStartPath || '/Dashboard/Index'}` : '',
+      '',
+      'Blueprint refinado:',
+      '```json',
+      blueprintText || '{}',
+      '```',
+      '',
+      generatedCode
+        ? [
+            'Codigo gerado pelo QA Orbit:',
+            '```js',
+            generatedCode,
+            '```',
+            '',
+          ].join('\n')
+        : 'Codigo ainda nao gerado. Gere uma proposta Cypress completa a partir do blueprint.',
+      'Retorne:',
+      '- codigo Cypress final recomendado',
+      '- melhorias sugeridas nos seletores',
+      '- variaveis obrigatorias para preencher no QA Runner',
+    ].join('\n')
+  }
+
+  async function handleCopy(kind: 'fixture' | 'spec' | 'context' | 'agent', content: string) {
     if (!content) return
 
     await navigator.clipboard.writeText(content)
@@ -256,10 +298,13 @@ export function CypressBuilderPage() {
   }
 
   function applyDefaultNames(source: unknown) {
-    const defaults = buildDefaultNames(source)
+    const defaults = inferWorkspaceNames(source)
     setSuiteName(defaults.suiteName)
     setFixtureFileName(defaults.fixtureFileName)
     setSpecFileName(defaults.specFileName)
+    setAutomationProjectName(defaults.projectName)
+    setAutomationModuleName(defaults.moduleName)
+    setAutomationSubmoduleName(defaults.submoduleName)
   }
 
   function handleLoadExample() {
@@ -343,13 +388,17 @@ export function CypressBuilderPage() {
           pattern,
           baseUrl,
           specName: specFileName,
+          requiresLogin,
+          authenticatedStartPath,
         },
       })
       setPreview(response)
       setFailureContext(null)
+      setSavedSuiteFiles([])
+      setRefinedSpecCode('')
       setMessage(
         response.warnings.length
-          ? `Codigo gerado com ${response.warnings.length} aviso(s). Revise antes de executar.`
+          ? `Codigo gerado com ${response.warnings.length} aviso(s). Revise antes de enviar ao QA Runner.`
           : `Codigo ${framework} gerado com sucesso.`,
       )
       setFailureSpecPath(response.suggestedPaths.specPath)
@@ -376,7 +425,7 @@ export function CypressBuilderPage() {
         runResult: {
           suiteName,
           framework,
-          command: customCommand || runResult?.command || '',
+          command: '',
           specPath: failureSpecPath,
           workspacePath: '',
           baseUrl: failureBaseUrl,
@@ -397,23 +446,67 @@ export function CypressBuilderPage() {
     }
   }
 
+  async function createWorkspaceStructure() {
+    const response = await scaffoldAutomationWorkspace({
+      framework,
+      workspaceRoot,
+      projectName: automationProjectName,
+      moduleName: automationModuleName,
+      submoduleName: automationSubmoduleName,
+      suiteName,
+    })
+
+    setWorkspaceStructure(response)
+    setSavedSuiteFiles([])
+    setRunSpecPath(response.suggestedPaths.specPath || runSpecPath)
+    return response
+  }
+
+  async function saveSuiteToWorkspace(structure: AutomationWorkspaceStructureResponse) {
+    if (!preview) {
+      const nextError = new Error('Valide o blueprint e gere o codigo antes de salvar a suite no workspace.')
+      throw nextError
+    }
+
+    if (!effectiveSpecCode) {
+      const nextError = new Error('Gere o codigo antes de salvar a suite no workspace.')
+      throw nextError
+    }
+
+    const response = await saveAutomationSuiteToWorkspace({
+      framework,
+      workingDir: structure.workingDir,
+      projectName: automationProjectName,
+      suiteName,
+      specPath: structure.suggestedPaths.specPath || preview.suggestedPaths.specPath,
+      fixturePath: structure.suggestedPaths.fixturePath || preview.suggestedPaths.fixturePath,
+      specCode: effectiveSpecCode,
+      fixtureJson: preview.fixtureJson,
+      requiredParams: requiresLogin ? ['email', 'password'] : undefined,
+      tags: requiresLogin ? ['auth'] : undefined,
+      overwrite: true,
+    })
+
+    setSavedSuiteFiles(response.savedFiles)
+    setRunSpecPath(response.suite.spec)
+
+    if (selectedProjectId) {
+      saveQaRunnerWorkspace({
+        projectId: selectedProjectId,
+        projectName: automationProjectName || suiteName || 'Projeto automacao',
+        workspacePath: response.workingDir,
+      })
+    }
+
+    return response
+  }
+
   async function handleScaffoldWorkspace() {
     setIsScaffoldingWorkspace(true)
     setError('')
 
     try {
-      const response = await scaffoldAutomationWorkspace({
-        framework,
-        workspaceRoot,
-        projectName: automationProjectName,
-        moduleName: automationModuleName,
-        submoduleName: automationSubmoduleName,
-        suiteName,
-      })
-
-      setWorkspaceStructure(response)
-      setWorkingDir(response.workingDir)
-      setRunSpecPath(response.suggestedPaths.specPath || runSpecPath)
+      await createWorkspaceStructure()
       setMessage('Workspace estruturado com sucesso. Agora voce pode abrir a pasta na IDE e instalar o framework.')
     } catch (nextError) {
       setWorkspaceStructure(null)
@@ -423,102 +516,37 @@ export function CypressBuilderPage() {
     }
   }
 
-  async function handleRunAutomation() {
-    if (!workingDir.trim()) {
-      setError('Informe a pasta do workspace para executar a automacao.')
-      return
-    }
-
-    setIsRunning(true)
-    setError('')
-    setRunResult(null)
-
-    try {
-      const result = await runAutomationSpec({
-        framework,
-        workingDir,
-        command: framework === 'selenium' ? customCommand || undefined : undefined,
-        specPath: runSpecPath,
-        baseUrl,
-        env: parseEnvText(envText),
-      })
-      setRunResult(result)
-      setFailureSpecPath(runSpecPath)
-      setFailureBaseUrl(baseUrl)
-      setFailureExitCode(String(result.exitCode))
-      setFailureDurationMs(String(result.durationMs))
-      setFailureStdout(result.stdout)
-      setFailureStderr(result.stderr)
-      setMessage(result.status === 'passed' ? 'Execucao concluida com sucesso.' : 'Execucao finalizada com falha. Abra a correcao assistida para gerar contexto.')
-      await refreshHistory()
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : 'Nao foi possivel executar automacao.')
-    } finally {
-      setIsRunning(false)
-    }
-  }
-
-  async function handleRunBattery() {
-    if (!workingDir.trim()) {
-      setError('Informe a pasta do workspace para executar a bateria.')
-      return
-    }
-
-    setIsRunning(true)
+  async function handleSaveSuiteToWorkspace() {
+    setIsSavingSuite(true)
     setError('')
 
     try {
-      const result = await runAutomationBattery({
-        battery: {
-          name: suiteName || 'Bateria QA Orbit',
-          framework,
-          workingDir,
-          baseUrl,
-          env: parseEnvText(envText),
-          items: [
-            {
-              name: suiteName || runSpecPath || 'Spec QA Orbit',
-              specPath: runSpecPath,
-              command: framework === 'selenium' ? customCommand || undefined : undefined,
-            },
-          ],
-        },
-      })
-      const firstResult = result.results[0] || null
-      setRunResult(firstResult)
-      setMessage(`Bateria ${result.status}: ${result.passed}/${result.total} item(ns) passaram.`)
-      await refreshHistory()
+      const structure = workspaceStructure || await createWorkspaceStructure()
+      await saveSuiteToWorkspace(structure)
+      setMessage('Suite salva no workspace e registrada para o QA Runner.')
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : 'Nao foi possivel executar bateria.')
+      setSavedSuiteFiles([])
+      setError(nextError instanceof Error ? nextError.message : 'Nao foi possivel salvar a suite no workspace.')
     } finally {
-      setIsRunning(false)
+      setIsSavingSuite(false)
     }
   }
 
-  async function handleViewRun(run: AutomationRunHistory) {
-    setHistoryError('')
-    setSelectedRun(run)
-    setSelectedRunItems([])
+  async function handlePrepareWorkspaceAndSaveSuite() {
+    setIsScaffoldingWorkspace(true)
+    setIsSavingSuite(true)
+    setError('')
 
     try {
-      const response = await listAutomationRunItems(run.id)
-      setSelectedRun(response.run)
-      setSelectedRunItems(response.items)
+      const structure = await createWorkspaceStructure()
+      await saveSuiteToWorkspace(structure)
+      setMessage('Workspace preparado, suite salva e registrada para o QA Runner.')
     } catch (nextError) {
-      setHistoryError(nextError instanceof Error ? nextError.message : 'Nao foi possivel abrir detalhes da execucao.')
-    }
-  }
-
-  async function handleFailureContextFromRun(runId: string) {
-    setHistoryError('')
-
-    try {
-      const response = await generateAutomationRunFailureContext(runId)
-      setFailureContext(response)
-      setShowFailureHelp(true)
-      setMessage('Contexto de correcao gerado a partir do historico salvo.')
-    } catch (nextError) {
-      setHistoryError(nextError instanceof Error ? nextError.message : 'Nao foi possivel gerar contexto do historico.')
+      setSavedSuiteFiles([])
+      setError(nextError instanceof Error ? nextError.message : 'Nao foi possivel preparar o workspace e salvar a suite.')
+    } finally {
+      setIsScaffoldingWorkspace(false)
+      setIsSavingSuite(false)
     }
   }
 
@@ -527,9 +555,13 @@ export function CypressBuilderPage() {
       <SectionHeader
         eyebrow="Automacao"
         title="Automation Builder"
-        description="Monte, execute e corrija baterias automatizadas em Cypress, Playwright ou Selenium. A rota antiga do Cypress Builder continua funcionando."
+        description="Gere codigo a partir do blueprint refinado, revise os avisos e salve a suite no workspace usado pelo QA Runner."
         action={
           <div className="flex flex-wrap gap-3">
+            <Button type="button" variant="secondary" onClick={() => window.open(QA_ORBIT_AUTOMATION_AGENT_URL, '_blank', 'noopener,noreferrer')}>
+              <Sparkles className="mr-2 h-4 w-4" />
+              Abrir agente IA
+            </Button>
             <Button type="button" variant="secondary" onClick={handleLoadExample}>
               <Sparkles className="mr-2 h-4 w-4" />
               Carregar exemplo
@@ -543,11 +575,11 @@ export function CypressBuilderPage() {
       />
 
       <QuickTutorial
-        title="O que fazer agora"
+        title="Saida esperada"
         description={primaryHint}
         steps={quickSteps}
         currentStep={currentStepIndex}
-        totalStepsLabel={runResult ? 'Passo 4 de 4' : workspaceStructure ? 'Passo 3 de 4' : preview ? 'Passo 2 de 4' : 'Passo 1 de 4'}
+        totalStepsLabel={workspaceStructure ? 'Passo 3 de 4' : preview ? 'Passo 2 de 4' : 'Passo 1 de 4'}
       />
 
       <section className="space-y-6">
@@ -556,8 +588,8 @@ export function CypressBuilderPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-muted">Passo 1</p>
-                <h2 className="font-display text-xl font-bold text-foreground">Carregue o blueprint JSON</h2>
-                <p className="mt-1 text-sm text-muted">Use o arquivo baixado no Smart Recorder. Se ainda estiver testando, carregue o exemplo.</p>
+                <h2 className="font-display text-xl font-bold text-foreground">Carregue o JSON refinado</h2>
+                <p className="mt-1 text-sm text-muted">Use o JSON aprovado no Blueprint. Esta e a entrada oficial para gerar codigo.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <input ref={fileInputRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => void handleImportFile(event)} />
@@ -617,7 +649,7 @@ export function CypressBuilderPage() {
               <p className="text-sm text-muted">Passo 2</p>
               <h2 className="font-display text-xl font-bold text-foreground">Escolha framework e saida</h2>
               <p className="mt-1 text-sm text-muted">
-                Web E2E esta ativo agora. API, Performance e Security ficam preparados para a proxima etapa.
+                Para o tester, o essencial e escolher o framework e confirmar nomes. O QA Orbit monta os arquivos.
               </p>
             </div>
 
@@ -686,67 +718,232 @@ export function CypressBuilderPage() {
               </label>
             </div>
 
+            <div className="rounded-3xl border border-border bg-white/[0.02] p-4">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <label className="flex min-w-0 flex-1 items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={requiresLogin}
+                    onChange={(event) => setRequiresLogin(event.target.checked)}
+                    className="mt-1 h-4 w-4 accent-cyan-300"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-foreground">Esta suite requer login</span>
+                    <span className="mt-1 block text-sm text-muted">
+                      O QA Orbit vai gerar `beforeEach(() =&gt; cy.login())` e pedir email/senha no Runner.
+                    </span>
+                  </span>
+                </label>
+                <Badge tone={requiresLogin ? 'success' : 'neutral'}>
+                  {requiresLogin ? 'Login automatico' : 'Sem login'}
+                </Badge>
+              </div>
+
+              {requiresLogin ? (
+                <label className="mt-4 block space-y-2">
+                  <span className="text-sm font-semibold text-foreground">Tela inicial apos login</span>
+                  <Input
+                    value={authenticatedStartPath}
+                    onChange={(event) => setAuthenticatedStartPath(event.target.value)}
+                    placeholder="/Dashboard/Index"
+                  />
+                  <p className="text-xs text-muted">
+                    Use somente o caminho da tela autenticada. A Base URL continua sendo a raiz, por exemplo `http://localhost:5025/`.
+                  </p>
+                </label>
+              ) : null}
+            </div>
+
             <div className="grid gap-4 lg:grid-cols-2">
               <button
                 type="button"
                 onClick={() => setSpecMode('runner_based')}
                 className="rounded-3xl border border-accent/35 bg-accent/10 p-4 text-left shadow-glow"
               >
-                <p className="text-sm font-semibold text-foreground">Runner generico</p>
+                <p className="text-sm font-semibold text-foreground">Spec Cypress gerada</p>
                 <p className="mt-2 text-sm text-muted">
-                  No Cypress, preserva o helper runQaOrbitBlueprint. Em Playwright/Selenium, gera spec simples inicial.
+                  O QA Orbit gera comandos Cypress revisaveis a partir do JSON refinado.
                 </p>
               </button>
 
               <div className="rounded-3xl border border-border bg-white/[0.02] p-4 opacity-70">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold text-foreground">Spec expandida</p>
-                  <Badge tone="warning">Roadmap</Badge>
+                  <p className="text-sm font-semibold text-foreground">Refinamento assistido</p>
+                  <Badge tone="info">IA</Badge>
                 </div>
                 <p className="mt-2 text-sm text-muted">
-                  Fase futura para gerar o codigo Cypress completo, sem depender do runner generico.
+                  Use o agente para revisar seletores, variaveis e robustez antes de salvar.
                 </p>
               </div>
             </div>
 
-            <Button type="button" onClick={() => void handleValidateBlueprint()} disabled={isGenerating || !rawBlueprint.trim()}>
-              <Code2 className="mr-2 h-4 w-4" />
-              {isGenerating ? 'Gerando codigo...' : 'Gerar codigo'}
-            </Button>
+            <div className="rounded-3xl border border-accent/20 bg-accent/10 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Refinar com agente IA</p>
+                  <p className="mt-1 text-sm text-muted">
+                    Copie um pacote com JSON, framework e codigo gerado para revisar antes de salvar a suite.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void handleCopy('agent', buildAgentRefinementPrompt())}
+                    disabled={!rawBlueprint.trim()}
+                  >
+                    <ClipboardCopy className="mr-2 h-4 w-4" />
+                    {copyState === 'agent' ? 'Prompt copiado' : 'Copiar prompt'}
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => window.open(QA_ORBIT_AUTOMATION_AGENT_URL, '_blank', 'noopener,noreferrer')}>
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    Abrir agente
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" onClick={() => void handleValidateBlueprint()} disabled={isGenerating || !rawBlueprint.trim()}>
+                <Code2 className="mr-2 h-4 w-4" />
+                {isGenerating ? 'Gerando codigo...' : 'Gerar codigo'}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void handleCopy('agent', buildAgentRefinementPrompt())}
+                disabled={!preview?.specCode}
+              >
+                <ClipboardCopy className="mr-2 h-4 w-4" />
+                {copyState === 'agent' ? 'Prompt copiado' : 'Copiar para refinamento'}
+              </Button>
+            </div>
+
+            <div className="space-y-3 rounded-3xl border border-border bg-white/[0.02] p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Codigo refinado pela IA</p>
+                  <p className="mt-1 text-sm text-muted">
+                    Cole aqui a spec retornada pelo agente. Se este campo estiver preenchido, ela sera usada ao salvar a suite.
+                  </p>
+                </div>
+                <Badge tone={isUsingRefinedSpec ? 'success' : 'neutral'}>
+                  {isUsingRefinedSpec ? 'Usando codigo refinado' : 'Usando codigo gerado'}
+                </Badge>
+              </div>
+
+              <textarea
+                value={refinedSpecCode}
+                onChange={(event) => setRefinedSpecCode(event.target.value)}
+                placeholder={"Cole aqui o retorno do agente, por exemplo:\n\ndescribe('EJL System - Login', () => { ... })"}
+                className="min-h-[220px] w-full rounded-3xl border border-border bg-black/20 px-4 py-4 font-mono text-xs leading-5 text-foreground outline-none placeholder:text-muted/70 focus:border-accent/40"
+                spellCheck={false}
+              />
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setRefinedSpecCode(preview?.specCode || '')}
+                  disabled={!preview?.specCode}
+                >
+                  Usar codigo gerado como base
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setRefinedSpecCode('')}
+                  disabled={!refinedSpecCode.trim()}
+                >
+                  Limpar refinamento
+                </Button>
+              </div>
+            </div>
           </Card>
 
           <Card className="space-y-5">
             <div>
               <p className="text-sm text-muted">Passo 3</p>
-              <h2 className="font-display text-xl font-bold text-foreground">Estruturar workspace de automacao</h2>
+              <h2 className="font-display text-xl font-bold text-foreground">Salvar suite no workspace</h2>
               <p className="mt-1 text-sm text-muted">
-                Organize a arvore do projeto pela interface do QA Orbit. O sistema cria a base do workspace e devolve os comandos prontos para abrir a pasta na IDE.
+                Esta e a acao principal: criar pastas, gravar arquivos e registrar a suite para aparecer no QA Runner.
               </p>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-2 md:col-span-2">
-                <span className="text-sm font-semibold text-foreground">Raiz do workspace</span>
-                <Input value={workspaceRoot} onChange={(event) => setWorkspaceRoot(event.target.value)} placeholder="Deixe vazio para usar .\\automation-workspaces dentro do QA Orbit" />
+                <span className="text-sm font-semibold text-foreground">Pasta base onde ficam os projetos</span>
+                <Input
+                  value={workspaceRoot}
+                  onChange={(event) => setWorkspaceRoot(event.target.value)}
+                  placeholder="Ex.: D:\\qa-orbit-automation-workspaces\\projetos"
+                />
+                <p className="text-xs text-muted">
+                  Informe a pasta que contem os projetos. Nao coloque aqui `cypress\\e2e\\login`; essa parte o QA Orbit cria automaticamente.
+                </p>
               </label>
               <label className="space-y-2">
-                <span className="text-sm font-semibold text-foreground">Projeto</span>
-                <Input value={automationProjectName} onChange={(event) => setAutomationProjectName(event.target.value)} placeholder="sheila" />
+                <span className="text-sm font-semibold text-foreground">Projeto / workspace</span>
+                <Input value={automationProjectName} onChange={(event) => setAutomationProjectName(event.target.value)} placeholder="ejl-system" />
               </label>
               <label className="space-y-2">
                 <span className="text-sm font-semibold text-foreground">Modulo</span>
-                <Input value={automationModuleName} onChange={(event) => setAutomationModuleName(event.target.value)} placeholder="painel-admin" />
+                <Input value={automationModuleName} onChange={(event) => setAutomationModuleName(event.target.value)} placeholder="login" />
               </label>
               <label className="space-y-2 md:col-span-2">
-                <span className="text-sm font-semibold text-foreground">Submodulo</span>
-                <Input value={automationSubmoduleName} onChange={(event) => setAutomationSubmoduleName(event.target.value)} placeholder="agendamento" />
+                <span className="text-sm font-semibold text-foreground">Submodulo / pasta opcional</span>
+                <Input value={automationSubmoduleName} onChange={(event) => setAutomationSubmoduleName(event.target.value)} placeholder="Deixe vazio para salvar direto no modulo" />
               </label>
             </div>
 
-            <Button type="button" variant="secondary" onClick={() => void handleScaffoldWorkspace()} disabled={isScaffoldingWorkspace}>
-              <FolderTree className="mr-2 h-4 w-4" />
-              {isScaffoldingWorkspace ? 'Estruturando...' : 'Criar estrutura do workspace'}
-            </Button>
+            <div className="rounded-2xl border border-border bg-black/20 p-4 text-sm text-muted">
+              <p className="font-semibold text-foreground">Previa do local onde a suite sera salva</p>
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                <div>
+                  <p className="text-xs uppercase tracking-[0.18em] text-muted">Workspace do projeto</p>
+                  <p className="mt-2 break-all text-foreground">{projectWorkspacePreview}</p>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-[0.18em] text-muted">Spec</p>
+                  <p className="mt-2 break-all text-foreground">{specPathPreview}</p>
+                </div>
+                <div className="md:col-span-2">
+                  <p className="text-xs uppercase tracking-[0.18em] text-muted">Fixture</p>
+                  <p className="mt-2 break-all text-foreground">{fixturePathPreview}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" onClick={() => void handlePrepareWorkspaceAndSaveSuite()} disabled={!effectiveSpecCode || isScaffoldingWorkspace || isSavingSuite}>
+                <ClipboardCheck className="mr-2 h-4 w-4" />
+                {isScaffoldingWorkspace || isSavingSuite ? 'Preparando...' : 'Preparar workspace e salvar suite'}
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => void handleScaffoldWorkspace()} disabled={isScaffoldingWorkspace}>
+                <FolderTree className="mr-2 h-4 w-4" />
+                Criar so a estrutura
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => void handleSaveSuiteToWorkspace()} disabled={!effectiveSpecCode || isSavingSuite}>
+                <ClipboardCheck className="mr-2 h-4 w-4" />
+                Salvar suite
+              </Button>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-black/20 p-4 text-sm text-muted">
+              <p className="font-semibold text-foreground">Codigo que sera salvo</p>
+              <p className="mt-2">
+                {isUsingRefinedSpec
+                  ? 'A suite sera gravada com o codigo refinado colado no Passo 2.'
+                  : 'A suite sera gravada com o codigo gerado pelo QA Orbit.'}
+              </p>
+            </div>
+
+            {error || message ? (
+              <div className={cn('rounded-2xl border px-4 py-3 text-sm', error ? 'border-red-400/25 bg-red-400/10 text-red-100' : 'border-accent/25 bg-accent/10 text-cyan-100')}>
+                <p className="font-semibold">{error ? 'Nao foi possivel salvar' : 'Status'}</p>
+                <p className="mt-1">{error || message}</p>
+              </div>
+            ) : null}
 
             {workspaceStructure ? (
               <div className="space-y-4">
@@ -797,76 +994,42 @@ export function CypressBuilderPage() {
                     ))}
                   </ul>
                 </div>
+
+                {savedSuiteFiles.length ? (
+                  <div className="rounded-2xl border border-emerald-400/25 bg-emerald-400/10 p-4 text-sm text-emerald-100">
+                    <p className="font-semibold">Suite salva para o QA Runner</p>
+                    <ul className="mt-3 space-y-2">
+                      {savedSuiteFiles.map((filePath) => (
+                        <li key={filePath} className="break-all">{filePath}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </Card>
 
-          <Card className="space-y-5">
-            <div>
-              <p className="text-sm text-muted">Passo 4</p>
-              <h2 className="font-display text-xl font-bold text-foreground">Executar spec ou bateria</h2>
-              <p className="mt-1 text-sm text-muted">
-                Informe a pasta segura do workspace. Para workspaces externos, configure QA_ORBIT_AUTOMATION_WORKSPACE_ROOT no backend.
+          <Card className="space-y-4">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div>
+                <p className="text-sm text-muted">Passo 4</p>
+                <h2 className="font-display text-xl font-bold text-foreground">Enviar para execucao</h2>
+                <p className="mt-1 text-sm text-muted">
+                  Depois de salvar fixture e spec no workspace, use o QA Runner para selecionar suite, informar parametros e registrar o resultado.
+                </p>
+              </div>
+              <Button type="button" onClick={() => navigate('/automation/qa-runner')}>
+                <PlaySquare className="mr-2 h-4 w-4" />
+                Abrir QA Runner
+              </Button>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-black/20 p-4 text-sm text-muted">
+              <p className="font-semibold text-foreground">O Builder termina aqui</p>
+              <p className="mt-2">
+                Esta tela prepara codigo e estrutura. Execucao, logs, evidencias e historico ficam no QA Runner.
               </p>
             </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2">
-                <span className="text-sm font-semibold text-foreground">Workspace</span>
-                <Input value={workingDir} onChange={(event) => setWorkingDir(event.target.value)} placeholder="C:\\projetos\\qarunner-cypress" />
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm font-semibold text-foreground">Spec path</span>
-                <Input value={runSpecPath} onChange={(event) => setRunSpecPath(event.target.value)} placeholder={preview?.suggestedPaths.specPath || 'cypress/e2e/qa-orbit/login-admin.cy.js'} />
-              </label>
-              <label className="space-y-2 md:col-span-2">
-                <span className="text-sm font-semibold text-foreground">Env por linha</span>
-                <textarea
-                  value={envText}
-                  onChange={(event) => setEnvText(event.target.value)}
-                  placeholder={'password=minhaSenha\nusuario=admin'}
-                  className="min-h-[88px] w-full rounded-3xl border border-border bg-black/20 px-4 py-3 text-sm leading-6 text-foreground outline-none placeholder:text-muted/70 focus:border-accent/40"
-                />
-              </label>
-              {framework === 'selenium' ? (
-                <label className="space-y-2 md:col-span-2">
-                  <span className="text-sm font-semibold text-foreground">Comando Selenium customizado opcional</span>
-                  <Input value={customCommand} onChange={(event) => setCustomCommand(event.target.value)} placeholder="npm test" />
-                </label>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <Button type="button" onClick={() => void handleRunAutomation()} disabled={isRunning}>
-                <PlaySquare className="mr-2 h-4 w-4" />
-                {isRunning ? 'Executando...' : 'Executar spec'}
-              </Button>
-              <Button type="button" variant="secondary" onClick={() => void handleRunBattery()} disabled={isRunning}>
-                <PlaySquare className="mr-2 h-4 w-4" />
-                Executar bateria
-              </Button>
-            </div>
-
-            {runResult ? (
-              <div className="rounded-2xl border border-border bg-black/20 p-4 text-sm text-muted">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={runResult.status === 'passed' ? 'success' : runResult.status === 'failed' ? 'danger' : 'warning'}>
-                    {runResult.status}
-                  </Badge>
-                  <Badge tone="neutral">{runResult.framework}</Badge>
-                  <Badge tone="neutral">exit {runResult.exitCode}</Badge>
-                  <Badge tone="neutral">{runResult.durationMs}ms</Badge>
-                </div>
-                <p className="mt-3 font-semibold text-foreground">Comando</p>
-                <p className="mt-1 break-all">{runResult.command}</p>
-                {runResult.mainError ? (
-                  <>
-                    <p className="mt-3 font-semibold text-foreground">Erro principal</p>
-                    <p className="mt-1">{runResult.mainError}</p>
-                  </>
-                ) : null}
-              </div>
-            ) : null}
           </Card>
 
           <Card className="space-y-4">
@@ -877,94 +1040,6 @@ export function CypressBuilderPage() {
                 <p className="mt-1 text-sm text-muted">{error || message}</p>
               </div>
             </div>
-          </Card>
-
-          <Card className="space-y-5">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div>
-                <p className="text-sm text-muted">Historico</p>
-                <h2 className="font-display text-xl font-bold text-foreground">Historico de Execucoes</h2>
-                <p className="mt-1 text-sm text-muted">
-                  Execucoes individuais e baterias ficam salvas para comparar falhas e reutilizar contexto.
-                </p>
-              </div>
-              <Button type="button" variant="secondary" onClick={() => void refreshHistory()} disabled={isLoadingHistory}>
-                {isLoadingHistory ? 'Atualizando...' : 'Atualizar historico'}
-              </Button>
-            </div>
-
-            {historyError ? (
-              <div className="rounded-2xl border border-lime-200/20 bg-lime-200/10 p-4 text-sm text-lime-100">
-                {historyError}
-              </div>
-            ) : null}
-
-            <div className="space-y-3">
-              {historyRuns.length ? (
-                historyRuns.map((run) => (
-                  <div key={run.id} className="rounded-2xl border border-border bg-black/20 p-4">
-                    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge tone={statusTone(run.status)}>{run.status}</Badge>
-                          <Badge tone="neutral">{run.type}</Badge>
-                          <Badge tone="neutral">{run.framework}</Badge>
-                        </div>
-                        <p className="mt-3 truncate text-sm font-semibold text-foreground">{run.name}</p>
-                        <p className="mt-1 text-xs text-muted">{formatDateTime(run.createdAt)} - {formatDuration(run.durationMs)}</p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone="neutral">Total {run.total}</Badge>
-                        <Badge tone="success">Passou {run.passed}</Badge>
-                        <Badge tone={run.failed ? 'danger' : 'neutral'}>Falhou {run.failed}</Badge>
-                        <Button type="button" variant="secondary" className="h-9 px-3" onClick={() => void handleViewRun(run)}>
-                          Ver detalhes
-                        </Button>
-                        <Button type="button" variant="secondary" className="h-9 px-3" onClick={() => void handleFailureContextFromRun(run.id)}>
-                          Gerar correcao
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="rounded-2xl border border-border bg-white/[0.02] p-4 text-sm text-muted">
-                  Nenhuma execucao salva ainda. Rode uma spec ou bateria para alimentar o historico.
-                </div>
-              )}
-            </div>
-
-            {selectedRun ? (
-              <div className="rounded-2xl border border-border bg-white/[0.02] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{selectedRun.name}</p>
-                    <p className="mt-1 text-xs text-muted">Detalhes da execucao salva</p>
-                  </div>
-                  <Badge tone={statusTone(selectedRun.status)}>{selectedRun.status}</Badge>
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  {selectedRunItems.map((item) => (
-                    <div key={item.id} className="rounded-2xl border border-border bg-black/20 p-4 text-sm text-muted">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone={statusTone(item.status)}>{item.status}</Badge>
-                        <Badge tone="neutral">exit {item.exitCode}</Badge>
-                        <Badge tone="neutral">{formatDuration(item.durationMs)}</Badge>
-                      </div>
-                      <p className="mt-3 font-semibold text-foreground">{item.specName || item.specPath}</p>
-                      <p className="mt-1 break-all">{item.specPath}</p>
-                      {item.mainError ? (
-                        <p className="mt-3 text-lime-100">{item.mainError}</p>
-                      ) : null}
-                      {item.artifacts.length ? (
-                        <p className="mt-3 text-xs">{item.artifacts.length} artifact(s) registrado(s)</p>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
           </Card>
 
           <Card className="space-y-4">
@@ -1049,10 +1124,17 @@ export function CypressBuilderPage() {
               <div>
                 <p className="text-sm text-muted">Antes de copiar</p>
                 <h2 className="font-display text-xl font-bold text-foreground">Avisos do blueprint</h2>
+                <p className="mt-1 text-sm text-muted">Se quiser uma revisao assistida, abra o agente IA e envie o JSON refinado ou o codigo gerado.</p>
               </div>
-              <Badge tone={preview?.warnings.length ? 'warning' : 'success'}>
-                {preview?.warnings.length ? `${preview.warnings.length} aviso(s)` : 'Sem avisos'}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={preview?.warnings.length ? 'warning' : 'success'}>
+                  {preview?.warnings.length ? `${preview.warnings.length} aviso(s)` : 'Sem avisos'}
+                </Badge>
+                <Button type="button" variant="secondary" className="h-9 px-3" onClick={() => window.open(QA_ORBIT_AUTOMATION_AGENT_URL, '_blank', 'noopener,noreferrer')}>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Refinar com IA
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -1103,17 +1185,19 @@ export function CypressBuilderPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-muted">Passo 3</p>
-                <h2 className="font-display text-xl font-bold text-foreground">Copie a spec gerada</h2>
-                <p className="mt-1 text-sm text-muted">Esta spec executa os passos do blueprint no framework escolhido.</p>
+                <h2 className="font-display text-xl font-bold text-foreground">Copie a spec final</h2>
+                <p className="mt-1 text-sm text-muted">
+                  {isUsingRefinedSpec ? 'Mostrando o codigo refinado pela IA.' : 'Mostrando o codigo gerado pelo QA Orbit.'}
+                </p>
               </div>
-              <Button type="button" variant="secondary" className="h-10 px-3" onClick={() => void handleCopy('spec', preview?.specCode || '')} disabled={!preview?.specCode}>
+              <Button type="button" variant="secondary" className="h-10 px-3" onClick={() => void handleCopy('spec', effectiveSpecCode)} disabled={!effectiveSpecCode}>
                 <ClipboardCopy className="mr-2 h-4 w-4" />
                 {copyState === 'spec' ? 'Spec copiada' : 'Copiar spec'}
               </Button>
             </div>
 
             <pre className="max-h-[360px] overflow-auto rounded-3xl border border-border bg-black/30 p-4 text-xs leading-6 text-foreground">
-              {preview?.specCode ||
+              {effectiveSpecCode ||
                 `import blueprint from '../../fixtures/qa-orbit/login-admin.json'\nimport { runQaOrbitBlueprint } from '../../support/qa-orbit/run-blueprint'\n\ndescribe('QA Orbit - Login admin', () => {\n  it('executa o fluxo exportado pelo QA Orbit', () => {\n    runQaOrbitBlueprint(blueprint)\n  })\n})`}
             </pre>
           </Card>
@@ -1123,7 +1207,7 @@ export function CypressBuilderPage() {
               <ClipboardCheck className="h-4 w-4 text-accent" />
               <div>
                 <p className="text-sm text-muted">Passo 4</p>
-                <h2 className="font-display text-xl font-bold text-foreground">Onde colocar e como rodar</h2>
+                <h2 className="font-display text-xl font-bold text-foreground">Onde colocar os arquivos</h2>
               </div>
             </div>
 
@@ -1132,10 +1216,7 @@ export function CypressBuilderPage() {
                 <p>1. Salve o fixture em <span className="font-semibold text-foreground">{preview?.suggestedPaths.fixturePath || 'cypress/fixtures/qa-orbit/<nome>.json'}</span>.</p>
               ) : null}
               <p>{framework === 'cypress' ? '2' : '1'}. Salve a spec em <span className="font-semibold text-foreground">{preview?.suggestedPaths.specPath || 'tests/qa-orbit/<nome>.spec.ts'}</span>.</p>
-              {framework === 'cypress' ? (
-                <p>3. Confirme que o helper <span className="font-semibold text-foreground">runQaOrbitBlueprint</span> existe em <span className="font-semibold text-foreground">cypress/support/qa-orbit/run-blueprint</span>.</p>
-              ) : null}
-              <p>{framework === 'cypress' ? '4' : '2'}. Execute a spec ou bateria pelo Automation Builder, ou use a aba QA Runner para o fluxo Cypress antigo.</p>
+              <p>{framework === 'cypress' ? '3' : '2'}. Abra o QA Runner, selecione o workspace e execute a suite por la.</p>
             </div>
 
             <div className="rounded-2xl border border-border bg-black/20 p-4 text-sm text-muted">

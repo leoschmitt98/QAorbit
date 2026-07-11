@@ -9,6 +9,7 @@ import type {
   AutomationFramework,
   AutomationRunHistory,
   AutomationRunHistoryItem,
+  AutomationWorkspaceSuiteSaveResponse,
   AutomationWorkspaceStructureResponse,
 } from '@/types/cypress-builder'
 
@@ -69,6 +70,30 @@ export async function scaffoldAutomationWorkspace(payload: {
   })
 
   return parseJson<AutomationWorkspaceStructureResponse>(response)
+}
+
+export async function saveAutomationSuiteToWorkspace(payload: {
+  framework: AutomationFramework
+  workingDir: string
+  projectName: string
+  suiteName: string
+  specPath: string
+  fixturePath?: string
+  specCode: string
+  fixtureJson?: string
+  overwrite?: boolean
+  requiredParams?: string[]
+  tags?: string[]
+}) {
+  const response = await fetch('/api/automation/workspace-suite', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  })
+
+  return parseJson<AutomationWorkspaceSuiteSaveResponse>(response)
 }
 
 export async function runAutomationSpec(payload: {

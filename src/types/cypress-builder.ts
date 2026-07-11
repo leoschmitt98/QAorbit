@@ -49,6 +49,8 @@ export interface CypressBuilderPreviewOptions {
   pattern?: AutomationPattern
   baseUrl?: string
   specName?: string
+  requiresLogin?: boolean
+  authenticatedStartPath?: string
 }
 
 export interface CypressBuilderWarning {
@@ -126,6 +128,18 @@ export interface AutomationWorkspaceStructureResponse {
   }
   createdFiles: string[]
   warnings: string[]
+}
+
+export interface AutomationWorkspaceSuiteSaveResponse {
+  framework: AutomationFramework | string
+  workingDir: string
+  suite: {
+    id: string
+    name: string
+    spec: string
+  }
+  savedFiles: string[]
+  manifestPath: string
 }
 
 export interface AutomationExecutionResult {

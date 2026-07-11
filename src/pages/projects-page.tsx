@@ -15,7 +15,7 @@ export function ProjectsPage() {
   const { selectedProjectId, setSelectedProjectId } = useProjectScope()
   const [search, setSearch] = useState('')
   const [projectMessage, setProjectMessage] = useState(
-    String(location.state?.projectDeleteMessage || 'A exclusao de projeto remove locais de teste, modulos e registros vinculados.'),
+    String(location.state?.projectDeleteMessage || 'Projetos organizam gravacoes, blueprints, workspaces e execucoes de automacao.'),
   )
   const [deletingProjectId, setDeletingProjectId] = useState('')
   const [projectToDelete, setProjectToDelete] = useState<{ id: string; nome: string } | null>(null)
@@ -43,15 +43,10 @@ export function ProjectsPage() {
       }
 
       await queryClient.invalidateQueries({ queryKey: ['catalog-projects'] })
-      await queryClient.invalidateQueries({ queryKey: ['catalog-project-portals', project.id] })
-      await queryClient.invalidateQueries({ queryKey: ['catalog-modules', project.id] })
-      await queryClient.invalidateQueries({ queryKey: ['functional-documents'] })
-      await queryClient.invalidateQueries({ queryKey: ['historical-tests'] })
-      await queryClient.invalidateQueries({ queryKey: ['test-plans'] })
-      await queryClient.invalidateQueries({ queryKey: ['demandas'] })
+      await queryClient.invalidateQueries({ queryKey: ['automation-dashboard-saved-flows'] })
 
       setProjectMessage(
-        `Projeto ${summary.deletedProjectName} excluido com ${summary.deletedPortals} local(is) de teste, ${summary.deletedModules} modulo(s), ${summary.deletedHistoricalTests} historico(s) e ${summary.deletedTestPlans} test plan(s).`,
+        `Projeto ${summary.deletedProjectName} excluido. As gravacoes vinculadas tambem foram removidas pelo banco de automacao.`,
       )
     } catch (error) {
       setProjectMessage(error instanceof Error ? error.message : 'Nao foi possivel excluir o projeto.')
@@ -86,9 +81,9 @@ export function ProjectsPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow="Gestao de projetos"
-        title="Projetos e frentes monitoradas"
-        description="Use esta aba para entrar no contexto de cada produto, separar o workspace por projeto e organizar modulos e documentacao funcional."
+        eyebrow="Automacao"
+        title="Projetos de automacao"
+        description="Cadastre e selecione o projeto usado pelo Smart Recorder, Blueprint, Automation Builder e QA Runner."
         action={<Button onClick={() => setIsCreateModalOpen(true)}>Novo projeto</Button>}
       />
 
@@ -128,7 +123,7 @@ export function ProjectsPage() {
                 <div>
                   <p className="font-display text-xl font-bold text-foreground">{project.nome}</p>
                   <p className="mt-2 text-sm text-muted">
-                    Separe chamados, modulos, documentos e historicos dentro deste projeto.
+                    Use este projeto para agrupar fluxos gravados, blueprints, suites e historico de execucao.
                   </p>
                 </div>
                 {selectedProjectId === project.id ? (
@@ -140,7 +135,7 @@ export function ProjectsPage() {
 
               <div className="grid gap-3 text-sm text-muted">
                 <span>ID do projeto: {project.id}</span>
-                <span>Escopo ideal: chamados, docs e modulos isolados por projeto</span>
+                <span>Escopo ideal: gravacoes, seletores, specs e execucoes isoladas por projeto</span>
               </div>
 
               <div className="flex flex-wrap gap-3">
@@ -151,10 +146,10 @@ export function ProjectsPage() {
                   {selectedProjectId === project.id ? 'Projeto selecionado' : 'Selecionar projeto'}
                 </Button>
                 <Link
-                  to={`/projects/${project.id}`}
+                  to="/automation/smart-recorder"
                   className="inline-flex h-10 items-center justify-center rounded-2xl border border-accent/25 bg-accent/8 px-4 text-sm font-semibold text-foreground"
                 >
-                  Abrir workspace
+                  Gravar fluxo
                 </Link>
                 <Button
                   type="button"
@@ -181,7 +176,7 @@ export function ProjectsPage() {
           <div className="w-full max-w-md rounded-2xl border border-border bg-[#11131a] p-5 shadow-2xl">
             <h2 className="font-display text-xl font-bold text-foreground">Excluir projeto?</h2>
             <p className="mt-3 text-sm text-muted">
-              O projeto {projectToDelete.nome} sera excluido e todos os chamados vinculados a ele tambem serao removidos.
+              O projeto {projectToDelete.nome} sera excluido do banco de automacao. Gravacoes vinculadas podem ser removidas em cascata.
             </p>
             <div className="mt-5 flex flex-wrap justify-end gap-3">
               <Button type="button" variant="ghost" onClick={() => setProjectToDelete(null)}>
@@ -200,7 +195,7 @@ export function ProjectsPage() {
           <div className="w-full max-w-md rounded-2xl border border-border bg-[#11131a] p-5 shadow-2xl">
             <h2 className="font-display text-xl font-bold text-foreground">Novo projeto</h2>
             <p className="mt-3 text-sm text-muted">
-              Cadastre um projeto para organizar locais de teste, modulos, chamados, documentos e automacoes.
+              Cadastre um projeto para salvar sessoes do Smart Recorder, gerar blueprints e executar suites com contexto.
             </p>
             <label className="mt-5 block space-y-2">
               <span className="text-sm font-semibold text-foreground">Nome do projeto</span>

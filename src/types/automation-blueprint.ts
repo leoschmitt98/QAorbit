@@ -7,6 +7,7 @@ export type AutomationActionType =
   | 'radio'
   | 'submit'
   | 'validate'
+  | 'assertUrl'
   | 'wait'
   | 'navigate'
 

@@ -4,20 +4,45 @@ import {
   authenticateUser,
   clearSession,
   createUserAccount,
-  currentSession,
+  currentActiveSession,
   deleteUserAccount,
   listUsers,
 } from '../lib/auth.js'
 
 const router = Router()
 
-router.get('/me', (req, res) => {
-  const session = currentSession(req)
-  if (!session) {
+router.get('/me', async (req, res) => {
+  try {
+    const session = await currentActiveSession(req)
+    if (!session) {
+      clearSession(res)
+      return res.status(401).json({ message: 'Nao autenticado.' })
+    }
+
+    return res.json(session)
+  } catch (error) {
+    return res.status(500).json({
+      message: 'Nao foi possivel validar a sessao.',
+      detail: error instanceof Error ? error.message : 'Erro desconhecido',
+    })
+  }
+})
+
+router.get('/users', async (req, res) => {
+  const session = await currentActiveSession(req)
+  if (!session || !session.canViewAll) {
     return res.status(401).json({ message: 'Nao autenticado.' })
   }
 
-  return res.json(session)
+  try {
+    const users = await listUsers()
+    return res.json(users)
+  } catch (error) {
+    return res.status(500).json({
+      message: 'Nao foi possivel listar os usuarios.',
+      detail: error instanceof Error ? error.message : 'Erro desconhecido',
+    })
+  }
 })
 
 router.post('/login', async (req, res) => {
@@ -42,25 +67,8 @@ router.post('/logout', (_req, res) => {
   return res.json({ ok: true })
 })
 
-router.get('/users', async (req, res) => {
-  const session = currentSession(req)
-  if (!session || !session.canViewAll) {
-    return res.status(403).json({ message: 'Acesso restrito a administradores.' })
-  }
-
-  try {
-    const users = await listUsers()
-    return res.json(users)
-  } catch (error) {
-    return res.status(500).json({
-      message: 'Nao foi possivel listar os usuarios.',
-      detail: error instanceof Error ? error.message : 'Erro desconhecido',
-    })
-  }
-})
-
 router.post('/users', async (req, res) => {
-  const session = currentSession(req)
+  const session = await currentActiveSession(req)
   if (!session || !session.canViewAll) {
     return res.status(403).json({ message: 'Acesso restrito a administradores.' })
   }
@@ -76,7 +84,7 @@ router.post('/users', async (req, res) => {
 })
 
 router.delete('/users/:userId', async (req, res) => {
-  const session = currentSession(req)
+  const session = await currentActiveSession(req)
   if (!session || !session.canViewAll) {
     return res.status(403).json({ message: 'Acesso restrito a administradores.' })
   }

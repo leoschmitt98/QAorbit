@@ -24,7 +24,7 @@ function baseConfig() {
 
   const config = {
     server,
-    database: process.env.DB_DATABASE || 'QA Orbit',
+    database: process.env.DB_DATABASE || 'orbit_automation',
     user: process.env.DB_USER || undefined,
     password: process.env.DB_PASSWORD || undefined,
     options: {
@@ -71,7 +71,7 @@ export function createRequest(pool) {
 export async function queryTrustedJson(query) {
   const { server, instanceName } = getInstanceParts()
   const sqlcmdServer = instanceName ? `${server}\\${instanceName}` : server
-  const database = process.env.DB_DATABASE || 'QA Orbit'
+  const database = process.env.DB_DATABASE || 'orbit_automation'
   const wrappedQuery = `SET NOCOUNT ON; SELECT * FROM (${query}) AS src FOR JSON PATH;`
 
   const { stdout } = await execFileAsync(
@@ -87,7 +87,7 @@ export async function queryTrustedJson(query) {
 export async function executeTrustedJson(statement) {
   const { server, instanceName } = getInstanceParts()
   const sqlcmdServer = instanceName ? `${server}\\${instanceName}` : server
-  const database = process.env.DB_DATABASE || 'QA Orbit'
+  const database = process.env.DB_DATABASE || 'orbit_automation'
 
   const { stdout } = await execFileAsync(
     'sqlcmd',

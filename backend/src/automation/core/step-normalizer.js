@@ -10,7 +10,7 @@ import {
 
 function normalizeChoice(value, allowed, fallback) {
   const normalized = String(value || '').trim().toLowerCase()
-  return allowed.includes(normalized) ? normalized : fallback
+  return allowed.find((item) => item.toLowerCase() === normalized) || fallback
 }
 
 function mapLegacyAction(action) {
@@ -29,34 +29,102 @@ function mapLegacyAction(action) {
   }
 }
 
+function mapBlueprintAction(action) {
+  switch (String(action || '').trim()) {
+    case 'type':
+      return 'fill'
+    case 'navigate':
+      return 'visit'
+    case 'validate':
+      return 'assertText'
+    case 'submit':
+    case 'check':
+    case 'uncheck':
+    case 'radio':
+      return 'click'
+    default:
+      return String(action || 'click').trim()
+  }
+}
+
+function extractUrl(value) {
+  const match = String(value || '').match(/https?:\/\/[^\s"'<>]+/i)
+  return match ? match[0].replace(/[.,;)]$/, '') : ''
+}
+
+function isPlaceholderRecorderText(value) {
+  return /^passo\s+\d+$/i.test(String(value || '').trim())
+}
+
+function isGenericTextTarget(target) {
+  return (
+    String(target?.recommendedCommand || '').trim() === 'contains' &&
+    String(target?.selector || '').trim() === 'body' &&
+    isPlaceholderRecorderText(target?.text)
+  )
+}
+
 function normalizeLegacyStep(step = {}, index) {
   const target = step.target || {}
   const action = mapLegacyAction(step.action)
+  const fallbackSelector = String(target.fallbackSelector || '').trim()
+  const genericTextTarget = isGenericTextTarget(target)
 
   return {
     action: AUTOMATION_STEP_ACTIONS.includes(action) ? action : 'click',
-    targetName: String(target.text || target.selector || step.name || `Passo ${index + 1}`).trim(),
-    selector: String(target.selector || '').trim(),
+    targetName: String(genericTextTarget ? fallbackSelector || step.name || '' : target.text || target.selector || step.name || `Passo ${index + 1}`).trim(),
+    selector: String(genericTextTarget ? fallbackSelector : target.selector || '').trim(),
     value: step.value == null ? '' : String(step.value),
-    expected: step.expected == null ? String(target.text || step.expectedResult || '').trim() : String(step.expected),
+    expected: step.expected == null ? String(genericTextTarget ? step.expectedResult || '' : target.text || step.expectedResult || '').trim() : String(step.expected),
     notes: String(step.warning || step.improvementSuggestion || '').trim(),
     order: Number(step.order || index + 1),
-    legacyTarget: target,
+    legacyTarget: genericTextTarget
+      ? {
+          ...target,
+          strategy: fallbackSelector ? 'css' : target.strategy,
+          selector: fallbackSelector,
+          text: null,
+          recommendedCommand: fallbackSelector ? 'get' : target.recommendedCommand,
+        }
+      : target,
     legacyAction: step.action,
+    dropped: genericTextTarget && !fallbackSelector,
+    dropReason: genericTextTarget ? 'Step capturado como texto generico do tutorial/passo, sem seletor tecnico confiavel.' : '',
   }
 }
 
 function normalizeNeutralStep(step = {}, index) {
-  const action = normalizeChoice(step.action, AUTOMATION_STEP_ACTIONS, 'click')
+  const action = normalizeChoice(mapBlueprintAction(step.action), AUTOMATION_STEP_ACTIONS, 'click')
+  const selector = String(step.selector || step.manualSelector || step.suggestedSelector || step.manualAlternativeSelector || step.alternativeSelector || '').trim()
+  const value = step.value == null
+    ? String(step.typedValue || '').trim()
+    : String(step.value)
+  const expected = step.expected == null
+    ? String(step.expectedStepResult || '').trim()
+    : String(step.expected)
+  const targetName = String(
+    step.targetName ||
+    step.visibleText ||
+    step.title ||
+    selector ||
+    `Passo ${index + 1}`,
+  ).trim()
 
   return {
     action,
-    targetName: String(step.targetName || step.selector || `Passo ${index + 1}`).trim(),
-    selector: String(step.selector || '').trim(),
-    value: step.value == null ? '' : String(step.value),
-    expected: step.expected == null ? '' : String(step.expected),
+    targetName,
+    selector,
+    value,
+    expected,
     notes: String(step.notes || '').trim(),
     order: Number(step.order || index + 1),
+    legacyTarget: {
+      strategy: step.sourceStrategy || (selector.startsWith('cy.contains(') ? 'text' : 'css'),
+      selector,
+      text: step.visibleText || null,
+      recommendedCommand: step.sourceRecommendedCommand || (selector.startsWith('cy.contains(') ? 'contains' : 'get'),
+      fallbackSelector: step.sourceFallbackSelector || step.manualAlternativeSelector || step.alternativeSelector || '',
+    },
   }
 }
 
@@ -69,11 +137,16 @@ export function normalizeAutomationBlueprint(input = {}, options = {}) {
   const language = normalizeChoice(options.language || input.language, AUTOMATION_LANGUAGES, languageFallback)
   const type = normalizeChoice(options.type || input.type, AUTOMATION_TYPES, 'web-e2e')
   const pattern = normalizeChoice(options.pattern || input.pattern, AUTOMATION_PATTERNS, 'simple')
-  const baseUrl = String(options.baseUrl || input.baseUrl || input.startUrl || '').trim()
+  const baseUrl = String(options.baseUrl || input.baseUrl || input.startUrl || extractUrl(input.objective) || '').trim()
   const specName = String(options.specName || input.specName || `${sanitizeSlug(name)}.spec.js`).trim()
   const sourceSteps = Array.isArray(input.steps) ? input.steps : []
   const steps = sourceSteps
     .map((step, index) => (isLegacy ? normalizeLegacyStep(step, index) : normalizeNeutralStep(step, index)))
+    .filter((step) => {
+      if (!step.dropped) return true
+      pushWarning(warnings, 'dropped_placeholder_step', step.dropReason, step.order)
+      return false
+    })
     .sort((left, right) => Number(left.order || 0) - Number(right.order || 0))
 
   if (type !== 'web-e2e') {

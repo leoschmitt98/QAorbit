@@ -22,24 +22,24 @@ import {
   type SmartRecorderStep,
 } from '@/services/smart-recorder-api'
 
-const actions = ['click', 'type', 'select', 'check', 'uncheck', 'submit', 'assertVisible', 'assertText'] as const
+const actions = ['click', 'type', 'select', 'check', 'uncheck', 'submit', 'assertVisible', 'assertText', 'assertUrl'] as const
 const SMART_RECORDER_DRAFT_KEY = 'qa-orbit-smart-recorder-draft'
 const quickSteps = [
   {
-    title: 'Crie a sessao',
-    description: 'Defina projeto, nome do fluxo, URL inicial e ambiente antes de iniciar a captura.',
+    title: '1. Prepare a gravacao',
+    description: 'Escolha o projeto, nomeie o fluxo e informe a URL inicial do sistema alvo.',
   },
   {
-    title: 'Cole o snippet',
-    description: 'Abra o sistema alvo, cole o snippet no DevTools e execute o fluxo manualmente.',
+    title: '2. Grave o fluxo',
+    description: 'Cole o snippet no sistema alvo, siga o fluxo como tester e observe o painel flutuante.',
   },
   {
-    title: 'Revise os passos',
-    description: 'Ajuste seletores, expectedResult e variaveis sensiveis antes de exportar.',
+    title: '3. Confira a captura',
+    description: 'Remova ruido, confira seletores e confirme se os passos representam o fluxo real.',
   },
   {
-    title: 'Exporte o JSON',
-    description: 'Leve o blueprint para o Automation Builder ou para outra IA gerar o teste automatizado.',
+    title: '4. Envie ao Blueprint',
+    description: 'Exporte o JSON capturado para refinar o fluxo na etapa de Blueprint.',
   },
 ]
 
@@ -147,6 +147,19 @@ function suggestionSlug(step: Partial<SmartRecorderStep>) {
 }
 
 function buildStepTarget(step: Partial<SmartRecorderStep>) {
+  if (step.action === 'assertUrl') {
+    return {
+      strategy: 'css',
+      selector: 'url',
+      text: null,
+      recommendedCommand: 'get',
+      fallbackSelector: 'url',
+      selectorQuality: 'strong',
+      warning: '',
+      improvementSuggestion: '',
+    }
+  }
+
   const tagName = normalizeText(step.tagName, 80).toLowerCase()
   const elementType = normalizeText(step.elementType, 80).toLowerCase()
   const selector = normalizeText(step.selectorRecommended, 1000)
@@ -215,7 +228,100 @@ function buildSnippet(session: SmartRecorderSession | null) {
   const sessionId = ${JSON.stringify(session.id)};
   const token = ${JSON.stringify(session.captureToken)};
   const endpoint = 'http://localhost:3001/api/smart-recorder/capture/' + encodeURIComponent(sessionId) + '/steps';
-  const state = { paused: false, lastSubmitClickAt: 0, queue: Promise.resolve() };
+  const state = { paused: false, stopped: false, lastSubmitClickAt: 0, queue: Promise.resolve(), inputTimers: new WeakMap(), lastInputAt: new WeakMap(), widget: null, statusText: null, statusDot: null, pauseButton: null };
+
+  function mountWidget() {
+    const existing = document.getElementById('qa-orbit-recorder-widget');
+    if (existing) existing.remove();
+
+    const widget = document.createElement('div');
+    widget.id = 'qa-orbit-recorder-widget';
+    widget.setAttribute('data-qa-orbit-recorder-widget', 'true');
+    widget.style.cssText = [
+      'position:fixed',
+      'right:18px',
+      'bottom:18px',
+      'z-index:2147483647',
+      'width:270px',
+      'font-family:Inter,Segoe UI,Arial,sans-serif',
+      'color:#e8f7ff',
+      'background:rgba(5,18,32,.96)',
+      'border:1px solid rgba(45,190,255,.45)',
+      'box-shadow:0 18px 48px rgba(0,0,0,.35)',
+      'border-radius:14px',
+      'padding:12px',
+      'backdrop-filter:blur(10px)'
+    ].join(';');
+
+    const header = document.createElement('div');
+    header.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:4px';
+
+    const dot = document.createElement('span');
+    dot.style.cssText = 'width:9px;height:9px;border-radius:999px;background:#39d98a;box-shadow:0 0 14px rgba(57,217,138,.9);flex:0 0 auto';
+
+    const title = document.createElement('strong');
+    title.textContent = 'QA Orbit Recorder';
+    title.style.cssText = 'font-size:13px;letter-spacing:0;font-weight:700';
+
+    const status = document.createElement('div');
+    status.textContent = 'Gravando nesta pagina';
+    status.style.cssText = 'font-size:12px;color:#9fb8c9;margin:0 0 10px 17px;line-height:1.35';
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:8px';
+
+    const pauseButton = document.createElement('button');
+    pauseButton.type = 'button';
+    pauseButton.textContent = 'Pausar';
+    pauseButton.style.cssText = 'flex:1;border:1px solid rgba(45,190,255,.45);background:#11304a;color:#e8f7ff;border-radius:10px;padding:8px 10px;font-size:12px;cursor:pointer';
+
+    const stopButton = document.createElement('button');
+    stopButton.type = 'button';
+    stopButton.textContent = 'Parar';
+    stopButton.style.cssText = 'flex:1;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#d7e6ef;border-radius:10px;padding:8px 10px;font-size:12px;cursor:pointer';
+
+    pauseButton.addEventListener('click', function () {
+      if (state.stopped) return;
+      if (state.paused) {
+        state.paused = false;
+        setWidgetStatus('recording', 'Gravando nesta pagina');
+      } else {
+        state.paused = true;
+        setWidgetStatus('paused', 'Pausado manualmente');
+      }
+    });
+
+    stopButton.addEventListener('click', function () {
+      state.paused = true;
+      state.stopped = true;
+      setWidgetStatus('stopped', 'Parado nesta pagina. Cole o snippet de novo para voltar.');
+    });
+
+    header.appendChild(dot);
+    header.appendChild(title);
+    actions.appendChild(pauseButton);
+    actions.appendChild(stopButton);
+    widget.appendChild(header);
+    widget.appendChild(status);
+    widget.appendChild(actions);
+    document.documentElement.appendChild(widget);
+
+    state.widget = widget;
+    state.statusText = status;
+    state.statusDot = dot;
+    state.pauseButton = pauseButton;
+  }
+
+  function setWidgetStatus(status, text) {
+    if (!state.widget) mountWidget();
+    if (state.statusText) state.statusText.textContent = text;
+    if (state.pauseButton) state.pauseButton.textContent = status === 'paused' ? 'Retomar' : 'Pausar';
+    if (!state.statusDot) return;
+    if (status === 'recording') state.statusDot.style.cssText = 'width:9px;height:9px;border-radius:999px;background:#39d98a;box-shadow:0 0 14px rgba(57,217,138,.9);flex:0 0 auto';
+    if (status === 'paused') state.statusDot.style.cssText = 'width:9px;height:9px;border-radius:999px;background:#ffd166;box-shadow:0 0 14px rgba(255,209,102,.85);flex:0 0 auto';
+    if (status === 'stopped') state.statusDot.style.cssText = 'width:9px;height:9px;border-radius:999px;background:#ff6b6b;box-shadow:0 0 14px rgba(255,107,107,.85);flex:0 0 auto';
+    if (status === 'leaving') state.statusDot.style.cssText = 'width:9px;height:9px;border-radius:999px;background:#38bdf8;box-shadow:0 0 14px rgba(56,189,248,.85);flex:0 0 auto';
+  }
 
   function shortText(value, limit) {
     return String(value || '').replace(/\\s+/g, ' ').trim().slice(0, limit || 160);
@@ -263,15 +369,21 @@ function buildSnippet(session: SmartRecorderSession | null) {
     const ariaLabel = element.getAttribute('aria-label');
     if (ariaLabel) return { selector: '[aria-label="' + ariaLabel.replace(/"/g, '\\\\"') + '"]', reason: 'aria-label' };
     const visibleText = shortText(element.innerText || element.textContent, 80);
-    if ((tag === 'button' || tag === 'a') && visibleText) return { selector: tag + ':contains("' + visibleText.replace(/"/g, '\\\\"') + '")', reason: 'texto visivel' };
+    const role = element.getAttribute('role');
+    if ((tag === 'button' || tag === 'a' || role === 'button' || role === 'option' || role === 'menuitem') && visibleText) return { selector: tag || '[role="' + role + '"]', reason: 'texto visivel' };
     return { selector: cssPath(element), reason: 'css curto' };
+  }
+
+  function closestInteractive(element) {
+    if (!element || !element.closest) return element;
+    return element.closest('button,a,input,textarea,select,[role="button"],[role="option"],[role="menuitem"],[data-testid],[data-cy],[data-test],[onclick],tr,[tabindex]') || element;
   }
 
   function actionFromEvent(event, element) {
     const tag = String(element.tagName || '').toLowerCase();
     const type = String(element.type || '').toLowerCase();
     if (event.type === 'submit') return 'submit';
-    if (event.type === 'change' && tag === 'select') return 'select';
+    if ((event.type === 'input' || event.type === 'change') && tag === 'select') return 'select';
     if (event.type === 'change' && type === 'checkbox') return element.checked ? 'check' : 'uncheck';
     if (event.type === 'change' && type === 'radio') return 'check';
     if (event.type === 'input' || event.type === 'change') return 'type';
@@ -279,11 +391,20 @@ function buildSnippet(session: SmartRecorderSession | null) {
   }
 
   function shouldIgnore(event, element) {
+    if (element.closest && element.closest('#qa-orbit-recorder-widget,[data-qa-orbit-recorder-widget="true"]')) return true;
     const tag = String(element.tagName || '').toLowerCase();
     const type = String(element.type || '').toLowerCase();
     if (event.type === 'click' && ['input', 'textarea', 'select', 'option'].includes(tag)) return true;
-    if (event.type === 'click' && tag === 'button' && type === 'submit') state.lastSubmitClickAt = Date.now();
-    if (event.type === 'submit' && Date.now() - state.lastSubmitClickAt < 1200) return true;
+    if (event.type === 'click' && tag === 'button' && (type === 'submit' || element.closest('form'))) state.lastSubmitClickAt = Date.now();
+    if (event.type === 'submit' && Date.now() - state.lastSubmitClickAt < 2500) return true;
+    if (event.type === 'change' && state.lastInputAt.has(element) && Date.now() - state.lastInputAt.get(element) < 1500) return true;
+    if (event.type === 'click') {
+      const interactive = closestInteractive(element);
+      const interactiveTag = String(interactive.tagName || '').toLowerCase();
+      const hasExplicitHook = interactive.getAttribute('data-testid') || interactive.getAttribute('data-cy') || interactive.getAttribute('data-test') || interactive.id || interactive.getAttribute('role') || interactive.getAttribute('onclick') || interactive.hasAttribute('tabindex');
+      const visibleText = shortText(interactive.innerText || interactive.textContent, 80);
+      if (['td', 'th', 'span', 'div'].includes(interactiveTag) && !hasExplicitHook && !visibleText) return true;
+    }
     return false;
   }
 
@@ -330,32 +451,54 @@ function buildSnippet(session: SmartRecorderSession | null) {
   }
 
   function payload(event, element) {
-    const tag = String(element.tagName || '').toLowerCase();
-    const type = String(element.type || '').toLowerCase();
-    const action = actionFromEvent(event, element);
-    const selected = selectorFor(element);
+    const targetElement = event.type === 'click' ? closestInteractive(element) : element;
+    const tag = String(targetElement.tagName || '').toLowerCase();
+    const type = String(targetElement.type || '').toLowerCase();
+    const action = actionFromEvent(event, targetElement);
+    const selected = selectorFor(targetElement);
     const capturedValue = safeValue(action, element);
+    const visibleText = shortText(targetElement.innerText || targetElement.textContent || element.innerText || element.textContent, 120);
     return {
       action,
-      title: action + ' ' + (shortText(element.innerText || element.getAttribute('aria-label') || element.name || element.id || tag, 80) || tag),
+      title: action + ' ' + (shortText(visibleText || targetElement.getAttribute('aria-label') || targetElement.name || targetElement.id || tag, 80) || tag),
       currentUrl: safeUrl(),
       selectorRecommended: selected.selector,
       selectorReason: selected.reason,
-      selectorFallback: selected.reason === 'css curto' ? selected.selector : cssPath(element),
-      elementText: tag === 'button' || tag === 'a' ? shortText(element.innerText || element.textContent, 120) : '',
+      selectorFallback: selected.reason === 'css curto' ? selected.selector : cssPath(targetElement),
+      elementText: visibleText,
       tagName: tag,
       elementType: type,
-      elementId: element.id || '',
-      elementName: element.name || '',
-      dataTestId: element.getAttribute('data-testid') || '',
-      dataCy: element.getAttribute('data-cy') || '',
-      dataTest: element.getAttribute('data-test') || '',
-      ariaLabel: element.getAttribute('aria-label') || '',
+      elementId: targetElement.id || '',
+      elementName: targetElement.name || '',
+      dataTestId: targetElement.getAttribute('data-testid') || '',
+      dataCy: targetElement.getAttribute('data-cy') || '',
+      dataTest: targetElement.getAttribute('data-test') || '',
+      ariaLabel: targetElement.getAttribute('aria-label') || '',
+      roleName: targetElement.getAttribute('role') || '',
       inputValue: capturedValue.value,
       valueMode: capturedValue.valueMode,
-      htmlSnippet: miniTag(element),
+      htmlSnippet: miniTag(targetElement),
       notes: 'Capturado com dados minimos pelo QA Orbit Recorder Snippet'
     };
+  }
+
+  function enqueue(payloadData) {
+    state.queue = state.queue.then(async function () {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-QA-Orbit-Recorder-Token': token
+        },
+        body: JSON.stringify(payloadData)
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      if (!state.paused && !state.stopped) setWidgetStatus('recording', 'Gravando nesta pagina');
+    }).catch(function (error) {
+      setWidgetStatus('paused', 'Falha ao enviar passo. Verifique o QA Orbit e retome.');
+      state.paused = true;
+      console.warn('[QA Orbit Recorder] Falha ao enviar passo', error);
+    });
   }
 
   async function send(event) {
@@ -363,27 +506,33 @@ function buildSnippet(session: SmartRecorderSession | null) {
     const element = event.target;
     if (!element || !element.tagName) return;
     if (shouldIgnore(event, element)) return;
-    state.queue = state.queue.then(async function () {
-      await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-QA-Orbit-Recorder-Token': token
-        },
-        body: JSON.stringify(payload(event, element))
-      });
-    }).catch(function (error) {
-      console.warn('[QA Orbit Recorder] Falha ao enviar passo', error);
-    });
+    if (event.type === 'input') {
+      state.lastInputAt.set(element, Date.now());
+      const previousTimer = state.inputTimers.get(element);
+      if (previousTimer) clearTimeout(previousTimer);
+      const timer = setTimeout(function () {
+        enqueue(payload(event, element));
+        state.inputTimers.delete(element);
+      }, 550);
+      state.inputTimers.set(element, timer);
+      return;
+    }
+    enqueue(payload(event, element));
   }
 
-  ['click', 'change', 'submit'].forEach((eventName) => document.addEventListener(eventName, send, true));
+  mountWidget();
+  setWidgetStatus('recording', 'Gravando nesta pagina');
+  window.addEventListener('beforeunload', function () {
+    state.paused = true;
+    setWidgetStatus('leaving', 'Pagina trocando. Se o painel sumir, cole o snippet novamente.');
+  });
+  ['click', 'input', 'change', 'submit'].forEach((eventName) => document.addEventListener(eventName, send, true));
   window.qaOrbitRecorder = {
-    pause: function () { state.paused = true; console.log('[QA Orbit Recorder] pausado'); },
-    resume: function () { state.paused = false; console.log('[QA Orbit Recorder] gravando'); },
-    stop: function () { state.paused = true; console.log('[QA Orbit Recorder] finalizado nesta pagina'); }
+    pause: function () { state.paused = true; setWidgetStatus('paused', 'Pausado manualmente'); console.log('[QA Orbit Recorder] pausado'); },
+    resume: function () { state.stopped = false; state.paused = false; setWidgetStatus('recording', 'Gravando nesta pagina'); console.log('[QA Orbit Recorder] gravando'); },
+    stop: function () { state.paused = true; state.stopped = true; setWidgetStatus('stopped', 'Parado nesta pagina. Cole o snippet de novo para voltar.'); console.log('[QA Orbit Recorder] finalizado nesta pagina'); }
   };
-  console.log('[QA Orbit Recorder] gravando. Use window.qaOrbitRecorder.pause(), resume() ou stop().');
+  console.log('[QA Orbit Recorder] gravando. Se a pagina recarregar ou navegar fora de uma SPA, cole o snippet novamente na nova tela. Use window.qaOrbitRecorder.pause(), resume() ou stop().');
 })();`
 }
 
@@ -436,6 +585,7 @@ export function SmartRecorderPage() {
   const [exportData, setExportData] = useState<SmartRecorderExport | null>(initialDraft.exportData || null)
   const [isBusy, setIsBusy] = useState(false)
   const [message, setMessage] = useState(initialDraft.session ? 'Rascunho restaurado. Atualize para buscar passos capturados em outra aba.' : 'Crie uma sessao e copie o snippet para capturar interacoes no sistema alvo.')
+  const projectExists = Boolean(projectId && projects.some((project) => project.id === projectId))
 
   const snippet = useMemo(() => buildSnippet(session), [session])
   const localBlueprint = useMemo(() => buildLocalBlueprint(session), [session])
@@ -447,6 +597,18 @@ export function SmartRecorderPage() {
     if (session?.status === 'recording' || session?.status === 'paused') return 1
     return 0
   }, [exportData, session])
+
+  useEffect(() => {
+    if (projectsQuery.isLoading || !projectId) return
+    if (projectExists) return
+
+    clearSmartRecorderDraft()
+    setProjectId('')
+    setSession(null)
+    setExportData(null)
+    setEditingStepId('')
+    setMessage('Projeto local removido porque nao existe no banco atual. Cadastre ou selecione um projeto de automacao valido.')
+  }, [projectExists, projectId, projectsQuery.isLoading])
 
   useEffect(() => {
     const draft = {
@@ -519,6 +681,15 @@ export function SmartRecorderPage() {
       return
     }
 
+    if (!projectExists) {
+      clearSmartRecorderDraft()
+      setProjectId('')
+      setSession(null)
+      setExportData(null)
+      setMessage('Selecione um projeto que exista no banco orbit_automation antes de iniciar a gravacao.')
+      return
+    }
+
     setIsBusy(true)
     try {
       const created = await createSmartRecorderSession({
@@ -563,6 +734,48 @@ export function SmartRecorderPage() {
     } finally {
       setIsBusy(false)
     }
+  }
+
+  function applyVerificationTemplate(kind: 'url' | 'text' | 'element') {
+    if (kind === 'url') {
+      setManualStep((current) => ({
+        ...current,
+        action: 'assertUrl',
+        title: 'Validar carregamento da tela',
+        selectorRecommended: 'url',
+        selectorFallback: 'url',
+        selectorReason: 'Verificacao final adicionada manualmente',
+        expectedResult: '/Dashboard',
+        notes: 'Verifica se a navegacao chegou na tela esperada depois da acao principal.',
+      }))
+      return
+    }
+
+    if (kind === 'text') {
+      setManualStep((current) => ({
+        ...current,
+        action: 'assertText',
+        title: 'Validar texto da tela',
+        selectorRecommended: 'body',
+        selectorFallback: 'body',
+        selectorReason: 'Verificacao final adicionada manualmente',
+        elementText: 'Dashboard',
+        expectedResult: 'Dashboard',
+        notes: 'Verifica se um texto da tela esperada ficou visivel.',
+      }))
+      return
+    }
+
+    setManualStep((current) => ({
+      ...current,
+      action: 'assertVisible',
+      title: 'Validar elemento da tela',
+      selectorRecommended: '[data-testid="dashboard"]',
+      selectorFallback: 'body',
+      selectorReason: 'Verificacao final adicionada manualmente',
+      expectedResult: 'Elemento da tela carregado',
+      notes: 'Troque o seletor pelo elemento mais forte da tela esperada.',
+    }))
   }
 
   async function handleDeleteStep(stepId: string) {
@@ -633,12 +846,12 @@ export function SmartRecorderPage() {
       <SectionHeader
         eyebrow="Automacao"
         title="Smart Recorder"
-        description="Grave interacoes manuais e transforme o fluxo em um blueprint tecnico para automacao Cypress futura."
+        description="Grave um fluxo real do sistema e gere o JSON inicial que sera refinado no Blueprint de Automacao."
       />
 
       <QuickTutorial
-        title="Como usar esta aba"
-        description="O Smart Recorder e o caminho mais rapido para capturar um fluxo real e transformalo em JSON tecnico reutilizavel."
+        title="Entrada do fluxo"
+        description="Aqui o tester captura o comportamento real. A saida desta etapa e um JSON bruto com passos, seletores e dados capturados."
         steps={quickSteps}
         currentStep={currentTutorialStep}
       />
@@ -648,8 +861,9 @@ export function SmartRecorderPage() {
           <Card className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm text-muted">Configuracao da gravacao</p>
-                <h2 className="font-display text-xl font-bold text-foreground">Nova sessao</h2>
+                <p className="text-sm text-muted">Passo 1</p>
+                <h2 className="font-display text-xl font-bold text-foreground">Prepare a gravacao</h2>
+                <p className="mt-1 text-sm text-muted">Informe o minimo necessario para o QA Orbit salvar o fluxo no projeto correto.</p>
               </div>
               {session ? <Badge tone={session.status === 'finalized' ? 'success' : 'info'}>{session.status}</Badge> : null}
             </div>
@@ -772,6 +986,29 @@ export function SmartRecorderPage() {
                 <span className="text-sm font-semibold text-foreground">Titulo amigavel</span>
                 <Input value={manualStep.title || ''} onChange={(event) => setManualStep((current) => ({ ...current, title: event.target.value }))} />
               </label>
+            </div>
+
+            <div className="rounded-2xl border border-accent/25 bg-accent/10 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Verificacao final do fluxo</p>
+                  <p className="mt-1 text-sm text-muted">
+                    Adicione a prova de sucesso depois da ultima acao, como uma nova tela carregada ou um texto visivel.
+                  </p>
+                </div>
+                <Badge tone="info">Recomendado</Badge>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button type="button" variant="secondary" className="h-9 px-3" onClick={() => applyVerificationTemplate('url')}>
+                  URL contem
+                </Button>
+                <Button type="button" variant="secondary" className="h-9 px-3" onClick={() => applyVerificationTemplate('text')}>
+                  Texto visivel
+                </Button>
+                <Button type="button" variant="secondary" className="h-9 px-3" onClick={() => applyVerificationTemplate('element')}>
+                  Elemento visivel
+                </Button>
+              </div>
             </div>
 
             <div className="grid gap-4 xl:grid-cols-2">

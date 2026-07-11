@@ -1,0 +1,99 @@
+{
+  "id": "ejl-venda-dinheiro",
+  "name": "Realizando venda em dinheiro",
+  "project": {
+    "name": "EJL System"
+  },
+  "startUrl": "http://localhost:5025/Dashboard/Index",
+  "environment": "local",
+  "steps": [
+    {
+      "order": 1,
+      "action": "click",
+      "target": {
+        "strategy": "text",
+        "selector": "a",
+        "text": "Vendas",
+        "recommendedCommand": "contains"
+      },
+      "value": null
+    },
+    {
+      "order": 2,
+      "action": "type",
+      "target": {
+        "strategy": "css",
+        "selector": "#product-search-input",
+        "text": null,
+        "recommendedCommand": "get"
+      },
+      "value": "feij"
+    },
+    {
+      "order": 3,
+      "action": "click",
+      "target": {
+        "strategy": "text",
+        "selector": "button",
+        "text": "57896006711205",
+        "recommendedCommand": "contains"
+      },
+      "value": null
+    },
+    {
+      "order": 4,
+      "action": "click",
+      "target": {
+        "strategy": "css",
+        "selector": "#btn-abrir-pagamento",
+        "text": null,
+        "recommendedCommand": "get"
+      },
+      "value": null
+    },
+    {
+      "order": 5,
+      "action": "select",
+      "target": {
+        "strategy": "css",
+        "selector": "#payment-modal-method-select",
+        "text": null,
+        "recommendedCommand": "get"
+      },
+      "value": "1"
+    },
+    {
+      "order": 6,
+      "action": "click",
+      "target": {
+        "strategy": "css",
+        "selector": "#payment-modal-add-btn",
+        "text": null,
+        "recommendedCommand": "get"
+      },
+      "value": null
+    },
+    {
+      "order": 7,
+      "action": "click",
+      "target": {
+        "strategy": "css",
+        "selector": "#payment-modal-confirm-btn",
+        "text": null,
+        "recommendedCommand": "get"
+      },
+      "value": null
+    },
+    {
+      "order": 8,
+      "action": "submit",
+      "target": {
+        "strategy": "css",
+        "selector": "#venda-form",
+        "text": null,
+        "recommendedCommand": "get"
+      },
+      "value": null
+    }
+  ]
+}

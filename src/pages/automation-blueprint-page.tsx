@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Download, FileJson, FileText, MoveDown, MoveUp, Plus, Trash2, Upload } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Copy, Download, FileJson, FileText, MoveDown, MoveUp, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { SectionHeader } from '@/components/ui/section-header'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,7 @@ import { QuickTutorial } from '@/components/ui/quick-tutorial'
 import { StatusBadge } from '@/components/ui/status-badge'
 import type { AutomationActionType, AutomationBlueprint, AutomationBlueprintStep } from '@/types/automation-blueprint'
 import { downloadBlueprintDocx, downloadBlueprintJson, downloadBlueprintMarkdown } from '@/utils/automation-blueprint-export'
-import { buildCypressLine, extractContextFromHtml, suggestSelector } from '@/utils/selector-suggestion'
+import { buildCypressLine, extractContextFromHtml, stableContainsText, suggestSelector } from '@/utils/selector-suggestion'
 import { cn } from '@/utils/cn'
 
 const actionOptions: Array<{ value: AutomationActionType; label: string }> = [
@@ -28,20 +28,20 @@ const actionOptions: Array<{ value: AutomationActionType; label: string }> = [
 const STORAGE_KEY = 'qa-orbit-automation-blueprint-draft'
 const quickSteps = [
   {
-    title: 'Defina o contexto',
-    description: 'Preencha fluxo, sistema, modulo, objetivo e pre-condicoes do roteiro tecnico.',
+    title: '1. Importe o JSON',
+    description: 'Cole ou importe o JSON gerado pelo Smart Recorder.',
   },
   {
-    title: 'Monte os passos',
-    description: 'Adicione um passo por acao, usando seletor manual ou HTML vindo do DevTools.',
+    title: '2. Revise os passos',
+    description: 'Ajuste titulo, acao, alvo, valor e resultado esperado quando necessario.',
   },
   {
-    title: 'Revise a automacao',
-    description: 'Cheque suggestedSelector, cypressLine e alertas de revisao manual antes de exportar.',
+    title: '3. Fortaleca seletores',
+    description: 'Use data-testid quando existir e trate alertas de seletor fraco.',
   },
   {
-    title: 'Exporte o material',
-    description: 'Baixe JSON, DOCX ou Markdown e leve o fluxo para o Automation Builder.',
+    title: '4. Envie ao Builder',
+    description: 'Exporte o JSON refinado para gerar codigo no Automation Builder.',
   },
 ]
 
@@ -103,8 +103,17 @@ function mapRecorderQualityToConfidence(quality: string | undefined) {
 
 function buildContainsExpression(selector: string, text: string) {
   const safeSelector = String(selector || 'body').replace(/\\/g, '\\\\').replace(/'/g, "\\'")
-  const safeText = String(text || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+  const safeText = stableContainsText(String(text || '')).replace(/\\/g, '\\\\').replace(/'/g, "\\'")
   return `cy.contains('${safeSelector}', '${safeText}')`
+}
+
+function normalizeContainsExpression(expression: string) {
+  const raw = String(expression || '')
+  const match = raw.match(/^cy\.contains\((['"])(.*?)\1,\s*(['"])(.*?)\3\)$/)
+  if (!match) return raw
+  const selector = match[2]
+  const text = stableContainsText(match[4])
+  return buildContainsExpression(selector, text)
 }
 
 function buildImportedRecorderSelectors(step: SmartRecorderBlueprintStep) {
@@ -181,8 +190,8 @@ function createHydratedStep(step: Partial<AutomationBlueprintStep> & Pick<Automa
   const htmlFromNotes = isHtmlSnippet(baseStep.notes) ? baseStep.notes : ''
   const htmlReference = baseStep.htmlReference || htmlFromManualSelector || htmlFromNotes
   const extractedContext = extractContextFromHtml(htmlReference)
-  const manualSelector = htmlFromManualSelector ? '' : baseStep.manualSelector
-  const manualAlternativeSelector = isHtmlSnippet(baseStep.manualAlternativeSelector) ? '' : baseStep.manualAlternativeSelector
+  const manualSelector = htmlFromManualSelector ? '' : normalizeContainsExpression(baseStep.manualSelector)
+  const manualAlternativeSelector = isHtmlSnippet(baseStep.manualAlternativeSelector) ? '' : normalizeContainsExpression(baseStep.manualAlternativeSelector)
 
   const mergedStep: AutomationBlueprintStep = {
     ...baseStep,
@@ -313,6 +322,7 @@ function isSmartRecorderBlueprint(value: unknown): value is SmartRecorderBluepri
 }
 
 function mapSmartRecorderAction(action: string | undefined): AutomationActionType {
+  if (action === 'assertUrl') return 'assertUrl'
   if (action === 'assertText' || action === 'assertVisible' || action === 'assertion') return 'validate'
   if (action === 'type') return 'type'
   if (action === 'select') return 'select'
@@ -329,8 +339,8 @@ function buildSmartRecorderSelector(step: SmartRecorderBlueprintStep) {
 function smartRecorderStepTitle(step: SmartRecorderBlueprintStep) {
   const action = mapSmartRecorderAction(step.action)
   const target = step.target || {}
-  const label = target.text || target.selector || `passo ${step.order || ''}`
-  const actionLabel = action === 'type' ? 'Preencher' : action === 'validate' ? 'Validar' : 'Executar'
+  const label = stableContainsText(target.text || '') || target.selector || `passo ${step.order || ''}`
+  const actionLabel = action === 'type' ? 'Preencher' : action === 'validate' || action === 'assertUrl' ? 'Validar' : 'Executar'
   return `${actionLabel} ${label}`.trim()
 }
 
@@ -342,7 +352,7 @@ function smartRecorderToAutomationBlueprint(source: SmartRecorderBlueprint): Aut
       const action = mapSmartRecorderAction(step.action)
       const importedSelectors = buildImportedRecorderSelectors(step)
       const selector = buildSmartRecorderSelector(step)
-      const visibleText = isPlaceholderRecorderText(target.text || '') ? '' : target.text || ''
+      const visibleText = isPlaceholderRecorderText(target.text || '') ? '' : stableContainsText(target.text || '')
       const notes = [
         'Importado do Smart Recorder.',
         step.selectorQuality ? `Qualidade do seletor: ${step.selectorQuality}.` : '',
@@ -383,7 +393,7 @@ function smartRecorderToAutomationBlueprint(source: SmartRecorderBlueprint): Aut
     module: '',
     objective: `Documentar e enriquecer o fluxo capturado pelo Smart Recorder.${source.startUrl ? ` URL inicial: ${source.startUrl}.` : ''}`,
     preconditions: source.environment ? `Ambiente: ${source.environment}` : '',
-    testData: 'Valores parametrizados vindos do Smart Recorder, como {{password}}, devem ser preenchidos no QA Runner/Cypress.env().',
+    testData: 'Valores parametrizados vindos do Smart Recorder, como {{password}}, devem ser preenchidos no QA Runner/cy.env().',
     expectedResult: '',
     steps,
   }
@@ -410,6 +420,34 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+function getStepTargetLabel(step: AutomationBlueprintStep) {
+  return step.visibleText || step.dataTestId || step.elementId || step.elementName || step.manualSelector || step.suggestedSelector || 'alvo nao definido'
+}
+
+function getStepReview(step: AutomationBlueprintStep) {
+  if (step.sourceWarning || step.needsManualReview || step.selectorConfidence === 'baixa' || step.selectorConfidence === 'revisao_manual') {
+    return {
+      tone: 'warning',
+      title: 'Revisar seletor antes de gerar',
+      description: step.sourceWarning || step.selectorReason || 'Este passo ainda precisa de um seletor mais confiavel.',
+    }
+  }
+
+  if (step.selectorConfidence === 'alta') {
+    return {
+      tone: 'success',
+      title: 'Pronto para gerar automacao',
+      description: step.selectorReason || 'O passo tem um seletor forte para seguir ao Builder.',
+    }
+  }
+
+  return {
+    tone: 'info',
+    title: 'Bom, mas pode melhorar',
+    description: step.selectorReason || 'O passo funciona, mas vale conferir se existe data-testid no sistema alvo.',
+  }
+}
+
 export function AutomationBlueprintPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const initialBlueprintRef = useRef<AutomationBlueprint | null>(null)
@@ -421,6 +459,7 @@ export function AutomationBlueprintPage() {
   const [selectedStepId, setSelectedStepId] = useState<string>(() => initialBlueprintRef.current?.steps[0]?.id || '')
   const [saveStatus, setSaveStatus] = useState('Rascunho salvo neste navegador')
   const [pastedJson, setPastedJson] = useState('')
+  const [showAdvancedStepEditor, setShowAdvancedStepEditor] = useState(false)
   const currentTutorialStep = useMemo(() => {
     if (blueprint.steps.length > 0) return 2
     if (blueprint.flowName || blueprint.system || blueprint.module) return 1
@@ -436,7 +475,12 @@ export function AutomationBlueprintPage() {
     }
   }, [blueprint])
 
+  useEffect(() => {
+    setShowAdvancedStepEditor(false)
+  }, [selectedStepId])
+
   const selectedStep = blueprint.steps.find((step) => step.id === selectedStepId) || null
+  const selectedStepReview = selectedStep ? getStepReview(selectedStep) : null
 
   const consolidatedCypress = useMemo(
     () => blueprint.steps.map((step) => step.cypressLine || '// passo sem linha Cypress').join('\n'),
@@ -560,8 +604,8 @@ export function AutomationBlueprintPage() {
     <div className="flex w-full max-w-none flex-col gap-6 pb-16 pt-6">
       <SectionHeader
         eyebrow="Blueprint de Automacao"
-        title="Fluxo manual para documentar a automacao"
-        description="Monte um passo a passo sem GIF: adicione passos manuais, informe o nome do botao, o seletor retirado do DevTools e a legenda do passo. No final, exporte em Word para enviar para outra ferramenta ou IA."
+        title="Refine o fluxo capturado"
+        description="Transforme o JSON bruto do Smart Recorder em um blueprint limpo, revisado e pronto para gerar automacao."
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => void copyPreview()}>
@@ -589,8 +633,8 @@ export function AutomationBlueprintPage() {
       />
 
       <QuickTutorial
-        title="Como usar esta aba"
-        description="Esse fluxo e ideal quando o QA quer enriquecer manualmente o passo a passo com contexto tecnico antes da geracao automatizada."
+        title="Saida esperada"
+        description="Ao final desta etapa, voce deve ter um JSON refinado: sem ruido, com passos claros e seletores revisados."
         steps={quickSteps}
         currentStep={currentTutorialStep}
       />
@@ -685,9 +729,9 @@ export function AutomationBlueprintPage() {
           <Card className="space-y-4 border border-border/80 bg-white/[0.02]">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <p className="text-sm text-muted">Passos manuais</p>
-                <h2 className="font-display text-xl font-bold text-foreground">Construcao do fluxo</h2>
-                <p className="mt-1 text-sm text-muted">Use o botao abaixo para criar passos sem GIF e documentar cada clique manualmente.</p>
+                <p className="text-sm text-muted">Passo 2</p>
+                <h2 className="font-display text-xl font-bold text-foreground">Revise os passos</h2>
+                <p className="mt-1 text-sm text-muted">Selecione um passo, ajuste somente o que for necessario e mantenha o fluxo enxuto.</p>
               </div>
               <Button variant="secondary" onClick={addStep}>
                 <Plus className="mr-2 h-4 w-4" />
@@ -766,116 +810,185 @@ export function AutomationBlueprintPage() {
 
         <div className="space-y-6">
           <Card className="space-y-4">
-            <div>
-              <p className="text-sm text-muted">Editor do passo</p>
-              <h2 className="font-display text-xl font-bold text-foreground">Detalhes tecnicos do passo</h2>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div>
+                <p className="text-sm text-muted">Editor do passo</p>
+                <h2 className="font-display text-xl font-bold text-foreground">Revisao guiada</h2>
+                <p className="mt-1 text-sm text-muted">Ajuste o que muda a automacao. Os detalhes tecnicos ficam no modo avancado.</p>
+              </div>
+              {selectedStep ? <StatusBadge value={selectedStep.selectorConfidence} /> : null}
             </div>
 
             {selectedStep ? (
               <div className="space-y-4">
-                <div className="grid gap-4 md:grid-cols-2">
+                {selectedStepReview ? (
+                  <div
+                    className={cn(
+                      'rounded-2xl border px-4 py-3 text-sm',
+                      selectedStepReview.tone === 'success' && 'border-emerald-400/25 bg-emerald-400/10 text-emerald-100',
+                      selectedStepReview.tone === 'warning' && 'border-amber-400/25 bg-amber-400/10 text-amber-100',
+                      selectedStepReview.tone === 'info' && 'border-accent/25 bg-accent/10 text-cyan-100',
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      {selectedStepReview.tone === 'warning' ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> : <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />}
+                      <div>
+                        <p className="font-semibold">{selectedStepReview.title}</p>
+                        <p className="mt-1 opacity-90">{selectedStepReview.description}</p>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="rounded-2xl border border-border bg-white/[0.02] p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.18em] text-muted">Acao</p>
+                      <p className="mt-1 font-semibold text-foreground">{actionOptions.find((option) => option.value === selectedStep.action)?.label || selectedStep.action}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.18em] text-muted">Alvo</p>
+                      <p className="mt-1 break-words font-semibold text-foreground">{getStepTargetLabel(selectedStep)}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-4">
                   <Field label="Titulo do passo">
-                    <Input value={selectedStep.title} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, title: event.target.value }))} />
-                  </Field>
-                  <Field label="Tela / modulo">
-                    <Input value={selectedStep.screen} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, screen: event.target.value }))} />
-                  </Field>
-                  <Field label="Acao executada">
-                    <select
-                      value={selectedStep.action}
-                      onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, action: event.target.value as AutomationActionType }))}
-                      className="h-11 w-full rounded-2xl border border-border bg-black/20 px-4 text-sm text-foreground outline-none transition focus:border-accent/40"
-                    >
-                      {actionOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Legenda do passo">
-                    <Input value={selectedStep.actionLabel} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, actionLabel: event.target.value }))} />
-                  </Field>
-                  <Field label="Nome do botao / elemento">
-                    <Input value={selectedStep.visibleText} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, visibleText: event.target.value }))} />
-                  </Field>
-                  <Field label="Tipo do elemento">
-                    <Input value={selectedStep.elementType} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, elementType: event.target.value }))} />
-                  </Field>
-                  <Field label="Seletor manual retirado do DevTools">
-                    <Input value={selectedStep.manualSelector} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, manualSelector: event.target.value }))} />
-                  </Field>
-                  <Field label="Seletor alternativo manual">
                     <Input
-                      value={selectedStep.manualAlternativeSelector}
-                      onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, manualAlternativeSelector: event.target.value }))}
-                    />
-                  </Field>
-                  <Field label="ID identificado">
-                    <Input value={selectedStep.elementId} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, elementId: event.target.value }))} />
-                  </Field>
-                  <Field label="Name identificado">
-                    <Input value={selectedStep.elementName} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, elementName: event.target.value }))} />
-                  </Field>
-                  <Field label="data-testid identificado">
-                    <Input value={selectedStep.dataTestId} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, dataTestId: event.target.value }))} />
-                  </Field>
-                  <Field label="Classes identificadas">
-                    <Input
-                      value={selectedStep.elementClasses.join(' ')}
+                      value={selectedStep.title}
                       onChange={(event) =>
                         updateStep(selectedStep.id, (current) => ({
                           ...current,
-                          elementClasses: event.target.value.split(/\s+/).map((item) => item.trim()).filter(Boolean),
+                          title: event.target.value,
+                          actionLabel: current.actionLabel || event.target.value,
                         }))
                       }
+                      placeholder="Ex.: Selecionar produto no resultado da busca"
                     />
                   </Field>
-                  <Field label="Valor digitado">
-                    <Input value={selectedStep.typedValue} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, typedValue: event.target.value }))} />
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Field label="Acao">
+                      <select
+                        value={selectedStep.action}
+                        onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, action: event.target.value as AutomationActionType }))}
+                        className="h-11 w-full rounded-2xl border border-border bg-black/20 px-4 text-sm text-foreground outline-none transition focus:border-accent/40"
+                      >
+                        {actionOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label={selectedStep.action === 'type' ? 'Valor digitado' : selectedStep.action === 'select' ? 'Opcao selecionada' : 'Valor / dado do passo'}>
+                      <Input
+                        value={selectedStep.typedValue}
+                        onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, typedValue: event.target.value }))}
+                        placeholder={selectedStep.action === 'click' || selectedStep.action === 'submit' ? 'Opcional' : ''}
+                      />
+                    </Field>
+                  </div>
+
+                  <Field label="Alvo do passo">
+                    <Input
+                      value={selectedStep.visibleText}
+                      onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, visibleText: event.target.value }))}
+                      placeholder={getStepTargetLabel(selectedStep)}
+                    />
                   </Field>
-                  <Field label="Resultado esperado do passo">
+
+                  <Field label="Resultado esperado">
                     <Input
                       value={selectedStep.expectedStepResult}
                       onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, expectedStepResult: event.target.value }))}
+                      placeholder="Ex.: produto adicionado ao carrinho"
                     />
                   </Field>
-                  <Field label="Estrategia vinda do Recorder">
-                    <Input value={selectedStep.sourceStrategy} readOnly />
-                  </Field>
-                  <Field label="Comando vindo do Recorder">
-                    <Input value={selectedStep.sourceRecommendedCommand} readOnly />
-                  </Field>
-                  <Field label="Qualidade original do seletor">
-                    <Input value={selectedStep.sourceSelectorQuality} readOnly />
-                  </Field>
-                  <Field label="Fallback vindo do Recorder">
-                    <Input value={selectedStep.sourceFallbackSelector} readOnly />
-                  </Field>
                 </div>
-
-                <Field label="HTML de referencia">
-                  <textarea
-                    value={selectedStep.htmlReference}
-                    onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, htmlReference: event.target.value }))}
-                    className="min-h-[120px] w-full rounded-2xl border border-border bg-black/20 px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted/70 focus:border-accent/40"
-                    placeholder="Cole aqui o HTML cru retirado do DevTools, se quiser complementar."
-                  />
-                </Field>
 
                 <Field label="Observacoes do passo">
                   <textarea
                     value={selectedStep.notes}
                     onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, notes: event.target.value }))}
-                    className="min-h-[120px] w-full rounded-2xl border border-border bg-black/20 px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted/70 focus:border-accent/40"
-                    placeholder="Descreva o contexto do clique, cuidado com seletor dinamico e o que a IA precisa observar."
+                    className="min-h-[84px] w-full rounded-2xl border border-border bg-black/20 px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted/70 focus:border-accent/40"
+                    placeholder="Contexto relevante para quem vai gerar ou revisar a automacao."
                   />
                 </Field>
 
-                {selectedStep.sourceWarning ? (
-                  <div className="rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
-                    <p className="font-semibold">Alerta importado do Smart Recorder</p>
-                    <p className="mt-1 text-amber-100/90">{selectedStep.sourceWarning}</p>
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedStepEditor((current) => !current)}
+                  className="flex w-full items-center justify-between rounded-2xl border border-border bg-white/[0.02] px-4 py-3 text-left text-sm text-foreground transition hover:border-accent/25"
+                >
+                  <span>Campos tecnicos avancados</span>
+                  <ChevronDown className={cn('h-4 w-4 text-muted transition', showAdvancedStepEditor && 'rotate-180')} />
+                </button>
+
+                {showAdvancedStepEditor ? (
+                  <div className="space-y-4 rounded-2xl border border-border bg-black/20 p-4">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <Field label="Tela / modulo">
+                        <Input value={selectedStep.screen} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, screen: event.target.value }))} />
+                      </Field>
+                      <Field label="Legenda do passo">
+                        <Input value={selectedStep.actionLabel} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, actionLabel: event.target.value }))} />
+                      </Field>
+                      <Field label="Tipo do elemento">
+                        <Input value={selectedStep.elementType} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, elementType: event.target.value }))} />
+                      </Field>
+                      <Field label="Seletor manual">
+                        <Input value={selectedStep.manualSelector} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, manualSelector: event.target.value }))} />
+                      </Field>
+                      <Field label="Seletor alternativo">
+                        <Input
+                          value={selectedStep.manualAlternativeSelector}
+                          onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, manualAlternativeSelector: event.target.value }))}
+                        />
+                      </Field>
+                      <Field label="ID identificado">
+                        <Input value={selectedStep.elementId} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, elementId: event.target.value }))} />
+                      </Field>
+                      <Field label="Name identificado">
+                        <Input value={selectedStep.elementName} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, elementName: event.target.value }))} />
+                      </Field>
+                      <Field label="data-testid">
+                        <Input value={selectedStep.dataTestId} onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, dataTestId: event.target.value }))} />
+                      </Field>
+                      <Field label="Classes">
+                        <Input
+                          value={selectedStep.elementClasses.join(' ')}
+                          onChange={(event) =>
+                            updateStep(selectedStep.id, (current) => ({
+                              ...current,
+                              elementClasses: event.target.value.split(/\s+/).map((item) => item.trim()).filter(Boolean),
+                            }))
+                          }
+                        />
+                      </Field>
+                      <Field label="Estrategia do Recorder">
+                        <Input value={selectedStep.sourceStrategy} readOnly />
+                      </Field>
+                      <Field label="Comando do Recorder">
+                        <Input value={selectedStep.sourceRecommendedCommand} readOnly />
+                      </Field>
+                      <Field label="Qualidade original">
+                        <Input value={selectedStep.sourceSelectorQuality} readOnly />
+                      </Field>
+                      <Field label="Fallback do Recorder">
+                        <Input value={selectedStep.sourceFallbackSelector} readOnly />
+                      </Field>
+                    </div>
+
+                    <Field label="HTML de referencia">
+                      <textarea
+                        value={selectedStep.htmlReference}
+                        onChange={(event) => updateStep(selectedStep.id, (current) => ({ ...current, htmlReference: event.target.value }))}
+                        className="min-h-[110px] w-full rounded-2xl border border-border bg-black/20 px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted/70 focus:border-accent/40"
+                        placeholder="Cole aqui o HTML cru retirado do DevTools, se quiser complementar."
+                      />
+                    </Field>
                   </div>
                 ) : null}
               </div>

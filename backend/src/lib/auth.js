@@ -105,17 +105,17 @@ export async function ensureAuthSchemaAndBootstrap() {
       );
     END
 
-    IF COL_LENGTH('dbo.Chamados', 'CreatedByUserId') IS NULL
+    IF OBJECT_ID('dbo.Chamados', 'U') IS NOT NULL AND COL_LENGTH('dbo.Chamados', 'CreatedByUserId') IS NULL
       ALTER TABLE dbo.Chamados ADD CreatedByUserId NVARCHAR(120) NULL;
-    IF COL_LENGTH('dbo.Chamados', 'UpdatedByUserId') IS NULL
+    IF OBJECT_ID('dbo.Chamados', 'U') IS NOT NULL AND COL_LENGTH('dbo.Chamados', 'UpdatedByUserId') IS NULL
       ALTER TABLE dbo.Chamados ADD UpdatedByUserId NVARCHAR(120) NULL;
 
-    IF COL_LENGTH('dbo.Bugs', 'CreatedByUserId') IS NULL
+    IF OBJECT_ID('dbo.Bugs', 'U') IS NOT NULL AND COL_LENGTH('dbo.Bugs', 'CreatedByUserId') IS NULL
       ALTER TABLE dbo.Bugs ADD CreatedByUserId NVARCHAR(120) NULL;
-    IF COL_LENGTH('dbo.Bugs', 'UpdatedByUserId') IS NULL
+    IF OBJECT_ID('dbo.Bugs', 'U') IS NOT NULL AND COL_LENGTH('dbo.Bugs', 'UpdatedByUserId') IS NULL
       ALTER TABLE dbo.Bugs ADD UpdatedByUserId NVARCHAR(120) NULL;
 
-    IF COL_LENGTH('dbo.HistoricoTestes', 'CreatedByUserId') IS NULL
+    IF OBJECT_ID('dbo.HistoricoTestes', 'U') IS NOT NULL AND COL_LENGTH('dbo.HistoricoTestes', 'CreatedByUserId') IS NULL
       ALTER TABLE dbo.HistoricoTestes ADD CreatedByUserId NVARCHAR(120) NULL;
   `)
 
@@ -158,6 +158,30 @@ export async function authenticateUser(email, password) {
   const user = result.recordset[0]
   if (!user || !user.Ativo) return null
   if (!verifyPassword(String(password || ''), user.PasswordSalt, user.PasswordHash)) return null
+
+  return {
+    userId: user.UserId,
+    name: user.Nome,
+    email: user.Email,
+    role: user.RoleName,
+    canViewAll: ['admin', 'lead', 'manager'].includes(String(user.RoleName || '').toLowerCase()),
+  }
+}
+
+async function findActiveUserById(userId) {
+  const pool = await getPool()
+  if (!pool) throw new Error('Autenticacao requer banco configurado.')
+
+  const request = createRequest(pool)
+  request.input('userId', sql.NVarChar(120), String(userId || '').trim())
+  const result = await request.query(`
+    SELECT TOP 1 UserId, Nome, Email, RoleName, Ativo
+    FROM dbo.UsuariosQaOrbit
+    WHERE UserId = @userId
+  `)
+
+  const user = result.recordset[0]
+  if (!user || !user.Ativo) return null
 
   return {
     userId: user.UserId,
@@ -316,7 +340,7 @@ export function clearSession(res) {
   res.setHeader('Set-Cookie', sessionCookie('', true))
 }
 
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
   const cookies = parseCookies(req.headers.cookie)
   const token = cookies[SESSION_COOKIE_NAME]
   const payload = readSessionToken(token)
@@ -324,15 +348,21 @@ export function requireAuth(req, res, next) {
     return res.status(401).json({ message: 'Sessao invalida ou expirada.' })
   }
 
-  req.auth = {
-    userId: payload.userId,
-    email: payload.email,
-    role: payload.role,
-    name: payload.name,
-    canViewAll: ['admin', 'lead', 'manager'].includes(String(payload.role || '').toLowerCase()),
-  }
+  try {
+    const user = await findActiveUserById(payload.userId)
+    if (!user) {
+      clearSession(res)
+      return res.status(401).json({ message: 'Sessao antiga removida. Entre novamente.' })
+    }
 
-  return next()
+    req.auth = user
+    return next()
+  } catch (error) {
+    return res.status(500).json({
+      message: 'Nao foi possivel validar a sessao.',
+      detail: error instanceof Error ? error.message : 'Erro desconhecido',
+    })
+  }
 }
 
 export function currentSession(req) {
@@ -346,6 +376,12 @@ export function currentSession(req) {
     name: payload.name,
     canViewAll: ['admin', 'lead', 'manager'].includes(String(payload.role || '').toLowerCase()),
   }
+}
+
+export async function currentActiveSession(req) {
+  const session = currentSession(req)
+  if (!session) return null
+  return findActiveUserById(session.userId)
 }
 
 export function resolveWorkspaceScope(session, requestedScope) {

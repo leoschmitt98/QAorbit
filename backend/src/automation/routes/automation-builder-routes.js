@@ -3,7 +3,7 @@ import { normalizeAutomationBlueprint } from '../core/step-normalizer.js'
 import { generateAutomation } from '../generators/index.js'
 import { executeAutomation, runAutomationBattery } from '../runner/execution-engine.js'
 import { buildAutomationFailureContext } from '../core/failure-context.js'
-import { scaffoldAutomationWorkspace } from '../core/workspace-scaffold.js'
+import { saveAutomationSuiteToWorkspace, scaffoldAutomationWorkspace } from '../core/workspace-scaffold.js'
 import {
   buildFailureContextFromRun,
   getAutomationRun,
@@ -48,6 +48,16 @@ router.post('/workspace-structure', async (req, res) => {
   } catch (error) {
     return res.status(error.statusCode || 500).json({
       message: error instanceof Error ? error.message : 'Nao foi possivel estruturar o workspace de automacao.',
+    })
+  }
+})
+
+router.post('/workspace-suite', async (req, res) => {
+  try {
+    return res.json(await saveAutomationSuiteToWorkspace(req.body || {}))
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      message: error instanceof Error ? error.message : 'Nao foi possivel salvar a suite no workspace.',
     })
   }
 })

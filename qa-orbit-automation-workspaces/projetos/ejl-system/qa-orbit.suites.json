@@ -1,0 +1,14 @@
+{
+  "projectKey": "ejl-system",
+  "projectName": "EJL System",
+  "suites": [
+    {
+      "id": "cypress:cypress/e2e/vendas/pdv/realizando-venda-dinheiro.cy.js",
+      "name": "Realizando venda em dinheiro",
+      "spec": "cypress/e2e/vendas/pdv/realizando-venda-dinheiro.cy.js",
+      "description": "Fluxo de venda em dinheiro capturado pelo QA Orbit.",
+      "requiredParams": [],
+      "tags": ["cypress", "qa-orbit", "vendas", "pdv"]
+    }
+  ]
+}

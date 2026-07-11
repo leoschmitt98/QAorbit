@@ -1,0 +1,22 @@
+{
+  "projectKey": "modelo-projeto",
+  "projectName": "Modelo Projeto",
+  "suites": [
+    {
+      "id": "cypress:cypress/e2e/login/login-admin.cy.js",
+      "name": "Login admin",
+      "spec": "cypress/e2e/login/login-admin.cy.js",
+      "description": "Suite exemplo do modulo Login.",
+      "requiredParams": ["usuario", "password"],
+      "tags": ["cypress", "qa-orbit", "login"]
+    },
+    {
+      "id": "cypress:cypress/e2e/vendas/pdv/realizando-venda-dinheiro.cy.js",
+      "name": "Realizando venda em dinheiro",
+      "spec": "cypress/e2e/vendas/pdv/realizando-venda-dinheiro.cy.js",
+      "description": "Suite exemplo do modulo Vendas / PDV.",
+      "requiredParams": [],
+      "tags": ["cypress", "qa-orbit", "vendas", "pdv"]
+    }
+  ]
+}

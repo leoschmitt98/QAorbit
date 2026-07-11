@@ -1,0 +1,22 @@
+{
+  "id": "modelo-venda-dinheiro",
+  "name": "Realizando venda em dinheiro",
+  "project": {
+    "name": "Modelo Projeto"
+  },
+  "startUrl": "http://localhost:5025/Dashboard/Index",
+  "environment": "local",
+  "steps": [
+    {
+      "order": 1,
+      "action": "click",
+      "target": {
+        "strategy": "text",
+        "selector": "a",
+        "text": "Vendas",
+        "recommendedCommand": "contains"
+      },
+      "value": null
+    }
+  ]
+}

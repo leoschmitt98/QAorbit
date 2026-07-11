@@ -72,17 +72,17 @@ export function SettingsPage() {
     <div className="space-y-6">
       <SectionHeader
         eyebrow="Configuracoes"
-        title="Governanca da plataforma"
-        description="Espaco reservado para perfis, integracoes, templates de bug, automacoes e padroes de nomenclatura."
+        title="Configuracoes de automacao"
+        description="Gerencie acessos, integracoes futuras, workspaces e padroes usados para gerar e executar automacoes."
       />
       <section className="space-y-6">
         <Card className="space-y-3">
-          <p className="font-semibold text-white">Padrao de evidencias</p>
-          <p className="text-sm text-slate-400">Naming convention, tipagem de anexos e politica de retencao ja mapeadas para futura configuracao.</p>
+          <p className="font-semibold text-white">Padrao de automacoes</p>
+          <p className="text-sm text-slate-400">Naming convention para suites, fixtures, specs e estrutura de workspace preparada para configuracao futura.</p>
         </Card>
         <Card className="space-y-3">
           <p className="font-semibold text-white">Integracoes futuras</p>
-          <p className="text-sm text-slate-400">Espaco preparado para API, storage, notificacoes, Jira, Azure DevOps e autenticacao corporativa.</p>
+          <p className="text-sm text-slate-400">Espaco preparado para CI/CD, repositorios Git, storage de artefatos, Jira, Azure DevOps e autenticacao corporativa.</p>
         </Card>
       </section>
 
@@ -131,7 +131,7 @@ export function SettingsPage() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-muted">Usuarios cadastrados</p>
-                <h3 className="font-display text-2xl font-bold text-foreground">Acessos do QA Orbit</h3>
+                <h3 className="font-display text-2xl font-bold text-foreground">Acessos do QA Orbit Automation</h3>
               </div>
               <Button variant="secondary" onClick={() => void loadUsers()} disabled={isLoadingUsers}>
                 {isLoadingUsers ? 'Atualizando...' : 'Atualizar'}

@@ -11,7 +11,6 @@ import { SectionHeader } from '@/components/ui/section-header'
 import { saveQaRunnerFailureHandoff } from '@/services/automation-handoff'
 import { useCatalogProjectsQuery } from '@/services/catalog-api'
 import {
-  chooseQaRunnerDirectory,
   getQaRunnerWorkspace,
   listQaRunnerDirectories,
   listQaRunnerSuites,
@@ -29,20 +28,20 @@ import {
 const RESERVED_PARAMS = new Set(['baseUrl', 'username', 'password', 'senha', 'usuario'])
 const quickSteps = [
   {
-    title: 'Selecione o projeto',
-    description: 'Carregue o workspace salvo ou informe a pasta onde ficam as suites Cypress do projeto.',
+    title: '1. Carregue o workspace',
+    description: 'Selecione o projeto ou aponte a pasta onde o Builder salvou as suites.',
   },
   {
-    title: 'Marque suites por modulo',
-    description: 'Busque as suites, navegue pelos modulos e marque os testes que deseja rodar em lote.',
+    title: '2. Escolha as suites',
+    description: 'Busque as suites registradas e marque uma ou varias por modulo.',
   },
   {
-    title: 'Preencha parametros',
-    description: 'Informe base URL, credenciais e variaveis adicionais que as suites selecionadas precisam.',
+    title: '3. Informe parametros',
+    description: 'Preencha Base URL, usuario, senha e variaveis exigidas pelas suites.',
   },
   {
-    title: 'Execute e corrija',
-    description: 'Rode as suites marcadas e, se alguma falhar, abra a correcao assistida com o contexto pronto.',
+    title: '4. Execute e corrija',
+    description: 'Rode a suite e envie falhas para correcao assistida quando necessario.',
   },
 ]
 
@@ -116,6 +115,23 @@ function buildBatchLog(batchRunResult: QaRunnerBatchRunResult) {
     .join('\n\n')
 }
 
+function slugifyWorkspaceName(value: string) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+function joinWorkspacePath(basePath: string, childPath: string) {
+  const base = String(basePath || '').trim()
+  const child = String(childPath || '').trim()
+  if (!base) return child
+  if (!child) return base
+  return `${base.replace(/[\\/]+$/g, '')}\\${child.replace(/^[\\/]+/g, '')}`
+}
+
 export function QaRunnerPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -166,6 +182,19 @@ export function QaRunnerPage() {
 
     return Array.from(collected)
   }, [suitesToRun])
+  const requiredReservedParams = useMemo(() => {
+    const collected = new Set<string>()
+
+    for (const suite of suitesToRun) {
+      for (const param of suite.requiredParams ?? []) {
+        if (RESERVED_PARAMS.has(param)) {
+          collected.add(param)
+        }
+      }
+    }
+
+    return collected
+  }, [suitesToRun])
 
   const groupedSuites = useMemo(() => {
     const groups = new Map<string, QaRunnerSuite[]>()
@@ -193,6 +222,10 @@ export function QaRunnerPage() {
     if (!suites.length) issues.push('Busque as suites do workspace antes de executar.')
     if (!suitesToRun.length) issues.push('Selecione uma suite ou marque as suites que deseja rodar.')
     if (!baseUrl.trim()) issues.push('Preencha a Base URL.')
+    if (requiredReservedParams.has('username') && !username.trim()) issues.push('Preencha o Usuario.')
+    if (requiredReservedParams.has('usuario') && !username.trim()) issues.push('Preencha o Usuario.')
+    if (requiredReservedParams.has('password') && !password.trim()) issues.push('Preencha a Senha.')
+    if (requiredReservedParams.has('senha') && !password.trim()) issues.push('Preencha a Senha.')
 
     for (const param of dynamicParams) {
       if (!String(extraEnv[param] || '').trim()) {
@@ -201,7 +234,7 @@ export function QaRunnerPage() {
     }
 
     return issues
-  }, [baseUrl, dynamicParams, extraEnv, projectId, suites.length, suitesToRun.length, workspacePath])
+  }, [baseUrl, dynamicParams, extraEnv, password, projectId, requiredReservedParams, suites.length, suitesToRun.length, username, workspacePath])
 
   const runPreview = useMemo(
     () =>
@@ -296,7 +329,23 @@ export function QaRunnerPage() {
     setBatchRunResult(null)
 
     try {
-      const response = await listQaRunnerSuites(workspacePath.trim())
+      let response = await listQaRunnerSuites(workspacePath.trim())
+      const projectWorkspaceSlug = slugifyWorkspaceName(projectName)
+
+      if (!response.suites.length && projectWorkspaceSlug) {
+        const normalizedWorkspace = response.workspacePath.replace(/\\/g, '/').toLowerCase()
+        const alreadyInsideProject = normalizedWorkspace.endsWith(`/${projectWorkspaceSlug}`)
+
+        if (!alreadyInsideProject) {
+          const projectWorkspacePath = joinWorkspacePath(response.workspacePath, projectWorkspaceSlug)
+          const projectResponse = await listQaRunnerSuites(projectWorkspacePath).catch(() => null)
+
+          if (projectResponse?.suites?.length) {
+            response = projectResponse
+          }
+        }
+      }
+
       setWorkspacePath(response.workspacePath)
       setSuites(response.suites)
       setSelectedSuiteId(response.suites[0]?.id || '')
@@ -305,7 +354,7 @@ export function QaRunnerPage() {
       setMessage(
         response.suites.length
           ? `${response.suites.length} suite(s) encontrada(s) no workspace. Agora voce pode marcar por modulo e executar em lote.`
-          : 'Nenhuma suite encontrada. Crie specs em cypress/e2e ou adicione qa-orbit.suites.json.',
+          : 'Nenhuma suite encontrada. Se voce informou a pasta que contem os projetos, abra a pasta do projeto, por exemplo ...\\projetos\\ejl-system.',
       )
       setMessageTone(response.suites.length ? 'success' : 'danger')
     } catch (error) {
@@ -341,29 +390,6 @@ export function QaRunnerPage() {
   async function openDirectoryPicker() {
     setIsDirectoryPickerOpen(true)
     await loadDirectories(workspacePath.trim() || undefined)
-  }
-
-  async function openNativeDirectoryPicker() {
-    setIsLoadingDirectories(true)
-
-    try {
-      const response = await chooseQaRunnerDirectory(workspacePath.trim() || undefined)
-      if (response.canceled) {
-        setMessage('Selecao de pasta cancelada.')
-        setMessageTone('neutral')
-        return
-      }
-
-      setWorkspacePath(response.selectedPath)
-      setMessage('Pasta selecionada. Agora voce pode salvar o caminho ou buscar as suites.')
-      setMessageTone('success')
-    } catch (error) {
-      setMessage(error instanceof Error ? `${error.message} Use o navegador interno de pastas.` : 'Nao foi possivel abrir o seletor nativo.')
-      setMessageTone('danger')
-      await openDirectoryPicker()
-    } finally {
-      setIsLoadingDirectories(false)
-    }
   }
 
   function selectCurrentDirectory() {
@@ -508,12 +534,12 @@ export function QaRunnerPage() {
       <SectionHeader
         eyebrow="Automacao"
         title="QA Runner"
-        description="Aponte o workspace Cypress do projeto, marque suites por modulo e execute uma bateria inteira sem sair do QA Orbit."
+        description="Execute as suites salvas pelo Automation Builder, registre resultados e envie falhas para correcao assistida."
       />
 
       <QuickTutorial
-        title="Como usar esta aba"
-        description="Agora o QA Runner ajuda a organizar a bateria por modulo: voce marca as suites que quiser, executa tudo em lote e leva a primeira falha direto para a correcao assistida."
+        title="Saida esperada"
+        description="Ao final desta etapa, voce tem uma execucao registrada com status, logs e contexto de falha quando houver erro."
         steps={quickSteps}
         currentStep={currentTutorialStep}
       />
@@ -521,6 +547,11 @@ export function QaRunnerPage() {
       <section className="min-w-0 space-y-6">
         <div className="min-w-0 space-y-6">
           <Card className="space-y-5">
+            <div>
+              <p className="text-sm text-muted">Passo 1</p>
+              <h2 className="font-display text-xl font-bold text-foreground">Carregue o workspace</h2>
+              <p className="mt-1 text-sm text-muted">Use o workspace salvo pelo Automation Builder ou informe a pasta do projeto Cypress.</p>
+            </div>
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-2">
                 <span className="text-sm font-semibold text-foreground">Projeto</span>
@@ -550,9 +581,9 @@ export function QaRunnerPage() {
                     type="button"
                     variant="secondary"
                     className="h-11 shrink-0 px-3"
-                    onClick={() => void openNativeDirectoryPicker()}
+                    onClick={() => void openDirectoryPicker()}
                     disabled={isLoadingDirectories}
-                    title="Abrir seletor de pastas do Windows"
+                    title="Navegar nas pastas do app"
                   >
                     <FolderOpen className="h-4 w-4" />
                   </Button>
@@ -570,6 +601,7 @@ export function QaRunnerPage() {
                 Buscar suites
               </Button>
               <Button type="button" variant="ghost" onClick={() => void openDirectoryPicker()}>
+                <FolderOpen className="mr-2 h-4 w-4" />
                 Navegar no app
               </Button>
             </div>
@@ -881,6 +913,10 @@ export function QaRunnerPage() {
               {directoryPath || 'Selecione uma unidade'}
             </div>
 
+            <p className="mt-3 text-sm text-muted">
+              Selecione a pasta raiz do projeto Cypress, normalmente algo como D:\qa-orbit-automation-workspaces\projetos\ejl-system.
+            </p>
+
             <div className="mt-4 flex flex-wrap gap-3">
               <Button
                 type="button"
@@ -905,15 +941,28 @@ export function QaRunnerPage() {
                 </div>
               ) : directoryEntries.length ? (
                 directoryEntries.map((entry) => (
-                  <button
+                  <div
                     key={entry.path}
-                    type="button"
-                    onClick={() => void loadDirectories(entry.path)}
                     className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-sm text-foreground transition hover:bg-accent/10"
                   >
                     <Folder className="h-4 w-4 shrink-0 text-accent" />
-                    <span className="min-w-0 truncate">{entry.name}</span>
-                  </button>
+                    <button type="button" onClick={() => void loadDirectories(entry.path)} className="min-w-0 flex-1 truncate text-left">
+                      {entry.name}
+                    </button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="h-8 shrink-0 px-3 text-xs"
+                      onClick={() => {
+                        setWorkspacePath(entry.path)
+                        setIsDirectoryPickerOpen(false)
+                        setMessage('Pasta selecionada. Agora voce pode salvar o caminho ou buscar as suites.')
+                        setMessageTone('success')
+                      }}
+                    >
+                      Usar
+                    </Button>
+                  </div>
                 ))
               ) : (
                 <div className="p-3 text-sm text-muted">Nenhuma subpasta encontrada aqui.</div>

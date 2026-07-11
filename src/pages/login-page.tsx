@@ -11,7 +11,7 @@ export function LoginPage() {
   const { login, isAuthenticated, isLoading } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [message, setMessage] = useState('Use seu usuario do QA Orbit para acessar o workspace com seguranca.')
+  const [message, setMessage] = useState('Use seu usuario do QA Orbit Automation para acessar o workspace com seguranca.')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   if (!isLoading && isAuthenticated) {
@@ -38,12 +38,12 @@ export function LoginPage() {
       <div className="mx-auto flex min-h-[80vh] max-w-6xl items-center justify-center">
         <div className="grid w-full gap-8 lg:grid-cols-[1.05fr,0.95fr]">
           <div className="rounded-[32px] border border-accent/20 bg-gradient-to-br from-accent/10 to-black/20 p-8 shadow-glow">
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-accent">QA Orbit</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-accent">QA Orbit Automation</p>
             <h1 className="mt-4 max-w-xl font-display text-4xl font-bold leading-tight text-foreground">
-              Workspace seguro para validacao, historico e diagnostico de QA.
+              Plataforma para acelerar a criacao, geracao e execucao de automacoes de teste.
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
-              Centralize o contexto do chamado, evidencias, bugs vinculados, documentos funcionais e historico de regressao
+              Grave fluxos reais, organize blueprints, gere scripts em frameworks suportados e execute suites automatizadas
               em um fluxo protegido por login.
             </p>
           </div>
@@ -51,7 +51,7 @@ export function LoginPage() {
           <Card className="mx-auto w-full max-w-xl space-y-6 p-8">
             <div>
               <p className="text-sm text-muted">Acesso protegido</p>
-              <h2 className="font-display text-3xl font-bold text-foreground">Entrar no QA Orbit</h2>
+              <h2 className="font-display text-3xl font-bold text-foreground">Entrar no QA Orbit Automation</h2>
               <p className="mt-3 text-sm leading-6 text-muted">{message}</p>
             </div>
 

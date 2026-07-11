@@ -1,0 +1,44 @@
+{
+  "id": "modelo-login-admin",
+  "name": "Login admin",
+  "project": {
+    "name": "Modelo Projeto"
+  },
+  "startUrl": "http://localhost:5025/Login",
+  "environment": "local",
+  "steps": [
+    {
+      "order": 1,
+      "action": "type",
+      "target": {
+        "strategy": "css",
+        "selector": "#usuario",
+        "text": null,
+        "recommendedCommand": "get"
+      },
+      "value": "{{usuario}}"
+    },
+    {
+      "order": 2,
+      "action": "type",
+      "target": {
+        "strategy": "css",
+        "selector": "#password",
+        "text": null,
+        "recommendedCommand": "get"
+      },
+      "value": "{{password}}"
+    },
+    {
+      "order": 3,
+      "action": "click",
+      "target": {
+        "strategy": "css",
+        "selector": "[data-testid='login-submit']",
+        "text": null,
+        "recommendedCommand": "get"
+      },
+      "value": null
+    }
+  ]
+}

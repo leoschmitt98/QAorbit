@@ -2,7 +2,7 @@ export interface SmartRecorderStep {
   id: string
   sessionId: string
   order: number
-  action: 'click' | 'type' | 'select' | 'check' | 'uncheck' | 'submit' | 'assertion' | 'assertText' | 'assertVisible'
+  action: 'click' | 'type' | 'select' | 'check' | 'uncheck' | 'submit' | 'assertion' | 'assertText' | 'assertVisible' | 'assertUrl'
   title: string
   currentUrl: string
   selectorRecommended: string
@@ -44,6 +44,11 @@ export interface SmartRecorderSession {
   steps: SmartRecorderStep[]
 }
 
+export interface SmartRecorderSessionSummary extends SmartRecorderSession {
+  stepsCount: number
+  fragileSelectorsCount: number
+}
+
 export interface SmartRecorderExport {
   blueprint: unknown
   pageObjectSuggestion: string
@@ -72,6 +77,12 @@ export async function createSmartRecorderSession(payload: {
     body: JSON.stringify(payload),
   })
   return parseJson<SmartRecorderSession>(response)
+}
+
+export async function listSmartRecorderSessions(projectId?: string) {
+  const params = projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''
+  const response = await fetch(`/api/smart-recorder/sessions${params}`)
+  return parseJson<SmartRecorderSessionSummary[]>(response)
 }
 
 export async function getSmartRecorderSession(sessionId: string) {
